@@ -74,6 +74,7 @@
 #define DMRG_LOW_M_OPT_KK_MM_MAX 8.0e9
 #define DMRG_SINGLET_EMBEDDING_DEFAULT 1   // solve S > 0 states in singlet-embedded form: on by default
 #define DMRG_HIGH_S_RDM_RESCALE_DEFAULT 0  // scale the RDMs of S > 0 states to their exact traces: off by default
+#define DMRG_GPU_DEFAULT DMRG_WARM_OFF     // block2 GPU backend: 0 = off, 1 = on (needs USE_BLOCK2_GPU=yes)
 
 #define DSRG_S_DEFAULT 0.5                 // DSRG flow parameter
 #define DSRG_ROOT_DEFAULT 0                // state-specific root (unrelaxed)

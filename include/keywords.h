@@ -105,6 +105,7 @@ extern vector<const char *>dmrg_h2caa_m_kw           ;
 extern vector<const char *>dmrg_low_m_opt_kw         ;
 extern vector<const char *>dmrg_singlet_embedding_kw ;
 extern vector<const char *>dmrg_high_s_rdm_rescale_kw;
+extern vector<const char *>dmrg_gpu_kw               ;
 extern vector<const char *>avas_group_start      ;
 extern vector<const char *>avas_group_end        ;
 extern vector<const char *>avas_atoms_kw         ;

@@ -121,6 +121,8 @@ class dmrg_par // settings for the DMRG (block2) CI backend; see $DMRG group
                                  //   (faster solve, ~+40% operator stack) | off = transpose-lean | auto by K^2*m^2
         int    singlet_embedding;  // solve S > 0 states in singlet-embedded form (dmrg_warm_kind): off | on
         int    high_s_rdm_rescale; // scale the RDMs of S > 0 states to their exact traces (dmrg_warm_kind): off | on
+        int    gpu;              // engage the block2 GPU backend for the two-site sweeps
+                                 //   (dmrg_warm_kind): off | on; needs a binary built USE_BLOCK2_GPU=yes
 
         dmrg_par();
         int read_group(char * inp);
