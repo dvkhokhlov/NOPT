@@ -25,6 +25,7 @@ class CIS_engine{
       long n_aux;
       int n_s;
       int n_b;
+      int n_rows; // rows of C, d, d_T, CI: max(n_b, Davidson subspace width)
       
       double* H;
       double* DM;
@@ -44,7 +45,7 @@ class CIS_engine{
       double C1;
       
       CIS_engine();
-      int set_par(molecule* ext_M, int ext_method, int ext_n_f, long ext_n_c, long ext_n_v, long ext_n_aux, int ext_n_s, int ext_n_b);
+      int set_par(molecule* ext_M, int ext_method, int ext_n_f, long ext_n_c, long ext_n_v, long ext_n_aux, int ext_n_s, int ext_n_b, int ext_n_vec);
       int calc_H_CIS(); //новое
       int H_mult(int);
       int calc_MO_INTS();
