@@ -1117,6 +1117,13 @@ int davidson_solver::run_cis(int print, int read_states){
         
         n_step++;
         
+        if(n_step==max_it){
+            fprintf(out_stream,"ERROR: davidson diagonalization didn't converge after %d iterations\n", max_it);
+            fprintf(out_stream,"       this means there are some problems with your CIS\n");
+            fprintf(out_stream,"       if you believe it is not true try to increase \"maxit\" in $dav\n");
+            exit(1);
+        }
+
         cis->H_mult(dim);
         
         cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
@@ -1201,7 +1208,7 @@ int davidson_solver::run_cis(int print, int read_states){
         if(dim+n_s-conv_num<max_dim+1){
             for(int i=0;i<n_ci;i++)
                 for(int j=0, d=dim/*-n*/;j<n_s;j++)
-                    if((H[j*n_s+j]>r_conv)&&(fabs(E[j]-E_old[j])>e_conv)){
+                    if(H[j*n_s+j]>=r_conv){
                         cis->C[d*n_ci+i]=r[i*n_s+j]/norm[j];
                         d++;
                     }
@@ -1214,7 +1221,7 @@ int davidson_solver::run_cis(int print, int read_states){
             
             for(int i=0;i<n_ci;i++)
                 for(int j=0, d=n_s;j<n_s;j++)
-                    if((H[j*n_s+j]>r_conv)&&(fabs(E[j]-E_old[j])>e_conv)){
+                    if(H[j*n_s+j]>=r_conv){
                         cis->C[d*n_ci+i]=r[i*n_s+j]/norm[j];;
                         d++;
                     }
