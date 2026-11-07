@@ -1,4 +1,5 @@
 //standart
+# include <algorithm>
 
 //user
 # include "blas_link.h"
@@ -100,8 +101,8 @@ int CIS_engine::calc_H_CIS()
 //------------------------------------------------------------------------------------------------------------------------
 int CIS_engine::H_mult(int n_s_mult)
 {
+  if (n_s_mult > n_rows) {printf("Ошибка! n_s_mult не может быть больше, чем n_rows !"); exit(1);}
   set_zero_matr(d, n_s_mult * n_c * n_v);
-  if (n_s_mult > n_b) {printf("Ошибка! n_s не может быть больше, чем n_b !"); exit(1);}
 
   if (method==1)
   {
@@ -131,7 +132,7 @@ int CIS_engine::H_mult(int n_s_mult)
   else
   {
     set_zero_matr(d_T, n_s_mult * n_c * n_v);
-    set_zero_matr(CI, n_b * n_aux);
+    set_zero_matr(CI, n_rows * n_aux);
 
     #pragma omp parallel for
     for (int n=0; n<n_s_mult; n++)
@@ -210,7 +211,7 @@ int CIS_engine::H_mult(int n_s_mult)
 }
 
 //------------------------------------------------------------------------------------------------------------------------
-int CIS_engine::set_par(molecule* ext_M, int ext_method, int ext_n_f, long ext_n_c, long ext_n_v, long ext_n_aux, int ext_n_s, int ext_n_b)
+int CIS_engine::set_par(molecule* ext_M, int ext_method, int ext_n_f, long ext_n_c, long ext_n_v, long ext_n_aux, int ext_n_s, int ext_n_b, int ext_n_vec)
 {    
   M=ext_M;
   M->mc=0;//set multi-configuration
@@ -225,15 +226,16 @@ int CIS_engine::set_par(molecule* ext_M, int ext_method, int ext_n_f, long ext_n
   n_aux = ext_n_aux;
   n_s = ext_n_s;
   n_b = ext_n_b;
+  n_rows = std::max(n_b, ext_n_vec);
   
   B = new double [long(n_ao*n_ao*n_aux)];
   F = new double [n_ao * n_ao];
   
   A1 = new double [n_b * n_c * n_v];
-  C  = new double [n_b * n_c * n_v];
-  CI  = new double [n_b * n_aux];
-  d  = new double [n_b * n_c * n_v];
-  d_T  = new double [n_b * n_c * n_v];
+  C  = new double [n_rows * n_c * n_v];
+  CI  = new double [n_rows * n_aux];
+  d  = new double [n_rows * n_c * n_v];
+  d_T  = new double [n_rows * n_c * n_v];
   E_app = new double [n_c * n_v];
   E_p = new double [n_b];
   H_p = new double [n_b * n_b];
@@ -380,6 +382,8 @@ int CIS_engine::print_excited_states_info()
   printf("|    Information about excited states   |\n");
   printf("|_______________________________________|\n");
 
+  const int n_top = (int)std::min<long>({10L, n_c*n_v, (long)n_b});
+
   for (int n=0; n < n_s; n++)
   {
     printf("\n\n");
@@ -392,8 +396,8 @@ int CIS_engine::print_excited_states_info()
 
     //find_max_coef_in_row(массив для номеров, сколько эл-тов искать, массив в котором искать, сколько элементов
     // сравнивать (т.е. длина строки), номер строки)
-    find_max_coef_in_row(nums, 10, C, n_c*n_v, n);
-    for (int k=0; k < 10; k++)
+    find_max_coef_in_row(nums, n_top, C, n_c*n_v, n);
+    for (int k=0; k < n_top; k++)
     { 
       int i = nums[k]/n_v;
       int a = nums[k]%n_v;
@@ -525,13 +529,27 @@ int CIS_engine::gen_NO(std::vector <double> w_state, char * job_name)
 //------------------------------------------------------------------------------------------------------------------------
 int CIS(molecule * M, cis_par * cis, char * job_name)
 {
+  const long n_c = M->n_el_calc/2 - cis->n_f;
+  const long n_v = M->n_mo - M->n_el_calc/2;
+  const int n_vec = 50; // run_cis subspace width
+
+  if (cis->dav.n_bf > n_c*n_v) cis->dav.n_bf = n_c*n_v;
+
   cis->write_info();
   
+  // calc_evec fills only the first n_b rows of C
+  if (cis->n_s > cis->dav.n_bf)
+  {
+    fprintf(out_stream,"ERROR: number of states n_s=%d exceeds number of basis functions n_bf=%d (%ld singles)\n", cis->n_s, cis->dav.n_bf, n_c*n_v);
+    fprintf(out_stream,"       decrease \"n_s\" in $cis or, if n_bf is below the number of singles, increase \"n_bf\" in $dav\n");
+    exit(1);
+  }
+
   if(RI)gen_RI_AA(M);
   
   CIS_engine cis_engine;
   
-  cis_engine.set_par(M, cis->method, cis->n_f, M->n_el_calc/2 - cis->n_f, M->n_mo - M->n_el_calc/2, aux_n_ao, cis->n_s, cis->dav.n_bf);
+  cis_engine.set_par(M, cis->method, cis->n_f, n_c, n_v, aux_n_ao, cis->n_s, cis->dav.n_bf, n_vec);
 
   cis_engine.calc_MO_INTS();
   
