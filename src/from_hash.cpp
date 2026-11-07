@@ -17,7 +17,6 @@
 
 
 #define HASH_SIZE 165636900UL
-#define HASH_SIZE_P 15000U
 typedef std::pair<int *, double *> P_T;
 typedef std::pair<int, int> sign_index;
 
@@ -925,7 +924,7 @@ P_T calc_P_T(const int& size, double * A){
 // Переставлять КВ по матрице P будем по следующему принципу.
 // Проходимся по alpha, транспонируем, проходимся по beta
 // Внутри прохода:
-//     Создаем bitset b переставленных строк (изначально заполнен нулями)
+//     Создаем массив b переставленных строк (изначально заполнен нулями)
 //     Проходимся по всем строкам i. Если переставлена идем дальше (i+1)
 //     Иначе начинаем новую цепочку: находим новое положение i_new и знак перехода. b(i_new)=1; 
 //     Заносим строку i_new в буфер. На ее место ставим строку i.
@@ -937,9 +936,7 @@ void change_ci_with_P_one_dim(double * ci, const int& N, const int& ns, const in
     int * ON = new int[N];
     int last, next, sign;
     sign_index si;
-    std::vector<std::bitset<HASH_SIZE_P>> wrapper(1);
-    auto & b = wrapper[0];
-    b.reset();
+    std::vector<char> b(Ns, 0);
     for (int i=0; i<Ns; i++){
         if (!b[i]){
             si = get_sign_index(N, ns, fs, vec_s+i*(ns+1), new_vec, ON, P);
