@@ -759,7 +759,7 @@ int davidson_solver::set_par_cis(CIS_engine * ext_cis, dav_par dav){
     
     // 1. copy external variables
     cis       = ext_cis;
-    max_n_vec = 50;//dav.n_s;
+    max_n_vec = dav.n_s;
     n_bf      = dav.n_bf;
     max_it    = dav.max_it;
     e_conv    = dav.e_conv;

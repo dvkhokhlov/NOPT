@@ -531,7 +531,7 @@ int CIS(molecule * M, cis_par * cis, char * job_name)
 {
   const long n_c = M->n_el_calc/2 - cis->n_f;
   const long n_v = M->n_mo - M->n_el_calc/2;
-  const int n_vec = 50; // run_cis subspace width
+  cis->dav.n_s = std::max(50, 2*cis->n_s); // run_cis subspace width, must hold its 2*n_s collapse
 
   if (cis->dav.n_bf > n_c*n_v) cis->dav.n_bf = n_c*n_v;
 
@@ -549,7 +549,7 @@ int CIS(molecule * M, cis_par * cis, char * job_name)
   
   CIS_engine cis_engine;
   
-  cis_engine.set_par(M, cis->method, cis->n_f, n_c, n_v, aux_n_ao, cis->n_s, cis->dav.n_bf, n_vec);
+  cis_engine.set_par(M, cis->method, cis->n_f, n_c, n_v, aux_n_ao, cis->n_s, cis->dav.n_bf, cis->dav.n_s);
 
   cis_engine.calc_MO_INTS();
   
