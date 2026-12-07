@@ -1320,7 +1320,7 @@ int aldet_rel_data::H_full_calc_i(double *Hi){
         s = e1_sign[i_CI*n_e1+k];
         h = F_act_i[e1_orbs[i_CI*n_e1+k]];
         
-        if(j_CI!=-1)Hi[i_CI*Nd+j_CI]+=s*h;    
+        if(j_CI!=-1)Hi[j_CI*Nd+i_CI]+=s*h;    
         
     }
     
@@ -1460,7 +1460,7 @@ int aldet_rel_data::print_states(int i_s, int n_s, int print){
 //     }
         
     
-    for(int i=0; i<n_s; i++){
+    for(int i=0; i<10; i++){
 //         S2[i_s][i]=S2_loc[i*n_s+i];
         if(print)fprintf(out_stream,"State %d  E  = % 18.10f S^2 = %.2f",i,E_states[i_s][i],S2_loc[i*n_s+i]);
 //         if(LINEAR){
@@ -1496,6 +1496,142 @@ int aldet_rel_data::print_states(int i_s, int n_s, int print){
     
     return 0;
 }
+
+int aldet_rel_data::H_mult(int n0, int n_s){
+    
+    if(Hv_r==NULL) {
+        Hv_r     = new double[n_states[0]*Nd];
+        Hv_i     = new double[n_states[0]*Nd];
+        // Hv_buf_r = new double[n_states[0]*Nd];
+        // Hv_buf_i = new double[n_states[0]*Nd];
+        set_zero_matr(Hv_r,n_states[0]*Nd);
+        set_zero_matr(Hv_i,n_states[0]*Nd);
+    }
+    
+    
+    for(int i=0 ;i<Nd ;i++)
+    for(int k=n0;k<n_s;k++){
+        Hv_r[i*n_states[0]+k]=0;
+        Hv_i[i*n_states[0]+k]=0;
+    }
+    
+#pragma omp parallel
+    {
+        int nt = omp_get_thread_num();
+        H_mult_E_r(Hv_r, n0, n_s, n_states[0], coef_r[0], nt, num_threads);
+        H_mult_E_r(Hv_i, n0, n_s, n_states[0], coef_i[0], nt, num_threads);
+        H_mult_E_i(Hv_i, n0, n_s, n_states[0], coef_r[0], nt, num_threads,'r');
+        H_mult_E_i(Hv_r, n0, n_s, n_states[0], coef_i[0], nt, num_threads,'i');
+        H_mult_EE (Hv_r, n0, n_s, n_states[0], coef_r[0], nt, num_threads);    
+        H_mult_EE (Hv_i, n0, n_s, n_states[0], coef_i[0], nt, num_threads);    
+        if(do_PT){
+        H_mult_EEE(Hv_r, n0, n_s, n_states[0], coef_r[0], nt, num_threads);    
+        H_mult_EEE(Hv_i, n0, n_s, n_states[0], coef_i[0], nt, num_threads);    
+        }
+    }
+#pragma omp parallel for
+    for(int i=0;i<Nd;i++)
+        for(int j=n0;j<n_s;j++){
+#ifdef TEST_ALDET
+            Hv_r[i*n_states[0]+j]+=E_core*coef_r[0][i*n_states[0]+j];
+            Hv_i[i*n_states[0]+j]+=E_core*coef_i[0][i*n_states[0]+j];
+#endif            
+#ifndef TEST_ALDET
+            Hv_r[i*n_states[0]+j]+=H_diag[i]*coef_r[0][i*n_states[0]+j];
+            Hv_i[i*n_states[0]+j]+=H_diag[i]*coef_i[0][i*n_states[0]+j];
+#endif                
+        }
+    return 0;
+    
+}
+
+int aldet_rel_data::H_mult_E_r(double * __restrict__ ci_O, int n0, int n_s, int ld,
+                           double * __restrict__ ci_I,
+                           int i_th, int n_th){
+    double * c;
+    double   h;
+    
+    for(int i = i_th; i < Nd; i+=n_th)
+    for(int k = 0;k<n_e1;k++){
+        c =ci_I+e1_ind[i*n_e1+k]*ld;
+        h = F_act_r[e1_orbs[i*n_e1+k]]*e1_sign[i*n_e1+k];
+        
+//         if(i!=e1_ind[i*n_e1+k])
+        for(int i_s=n0; i_s<n_s; i_s++){
+            ci_O[i*ld+i_s]+=h*c[i_s];
+        }
+    }
+        
+    return 0;
+}
+
+int aldet_rel_data::H_mult_E_i(double * __restrict__ ci_O, int n0, int n_s, int ld,
+                           double * __restrict__ ci_I,
+                           int i_th, int n_th, char C){
+    double * c;
+    double   h;
+    double ph;
+    if     (C=='r')ph= 1.0;
+    else if(C=='i')ph=-1.0;
+    else {
+        printf("PROGRAMMING ERROR: H_mult_E_i must have correct C - i or r.\n");
+        exit(0);
+    }
+    
+    for(int i = i_th; i < Nd; i+=n_th)
+    for(int k = 0;k<n_e1;k++){
+        c =ci_I+e1_ind[i*n_e1+k]*ld;
+        h =F_act_i[e1_orbs[i*n_e1+k]]*e1_sign[i*n_e1+k]*ph;
+        
+//         if(i!=e1_ind[i*n_e1+k])
+        for(int i_s=n0; i_s<n_s; i_s++){
+            ci_O[i*ld+i_s]+=h*c[i_s];
+        }
+    }
+        
+    return 0;
+}
+
+int aldet_rel_data::H_mult_EE(double * __restrict__ ci_O, int n0, int n_s, int ld,
+                          double * __restrict__ ci_I,
+                          int i_th, int n_th){
+    double * c;
+    double   h;
+    
+    for(int i = i_th; i < Nd; i+=n_th)
+    for(int k = 0;k<n_e2;k++){
+        c =ci_I+e2_ind[i*n_e2+k]*ld;
+        h = e2_V[i*n_e2+k];
+//         if(i!=e2_ind[i*n_e2+k])
+        for(int i_s=n0; i_s<n_s; i_s++){
+            ci_O[i*ld+i_s]+=h*c[i_s];
+        }
+    }
+        
+    return 0;
+}
+
+int aldet_rel_data::H_mult_EEE(double * __restrict__ ci_O, int n0, int n_s, int ld,
+                           double * __restrict__ ci_I,
+                           int i_th, int n_th){
+    double * c;
+    double   h;
+    
+    for(int i = i_th; i < Nd; i+=n_th)
+    for(int k = 0;k<n_e3;k++){
+        c =ci_I+e3_ind[i*n_e3+k]*ld;
+        h = e3_V[i*n_e3+k];
+//         if(i!=e3_ind[i*n_e3+k])
+        for(int i_s=n0; i_s<n_s; i_s++){
+            ci_O[i*ld+i_s]+=h*c[i_s];
+        }
+    }
+        
+    return 0;
+}
+
+
+
 
 int sum_index(int i, int j, aldet_data * CI, aldet_rel_data * CI_r){
     

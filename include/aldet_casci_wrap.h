@@ -62,7 +62,7 @@ public:
         if (use_prev_guess) ci_->copy_coef(1, ci_, n_s_, 0, 0);
         davidson_solver dav;
         dav.set_par(ci_, *par_);
-        dav.V.H_diag_calc();
+        // dav.wf->H_diag_calc();
         return dav.run(primary, read);
     }
         

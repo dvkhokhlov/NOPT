@@ -8,6 +8,8 @@ class aldet_rel_data
         //CI coefficients
         double ** coef_r;//el_s -- electron-state real part
         double ** coef_i;//el_s -- electron-state imaginary part
+        // double ** coef_s_el_r;//state-electron real part
+        // double ** coef_s_el_i;//state-electron imaginary part
         
         
         //for storing multiple data
@@ -37,8 +39,8 @@ class aldet_rel_data
         // arrays for storing results of multiplication of H and CI vectors
         double * Hv_r;    //actual
         double * Hv_i;    //actual
-        double * Hv_buf_r;//bufer
-        double * Hv_buf_i;//bufer
+        double * Hv_buf_r;//bufer - unneeded?
+        double * Hv_buf_i;//bufer - unneeded?
         
         // diagonal elements of H
         double * H_diag;
@@ -151,6 +153,24 @@ class aldet_rel_data
         int H_full_calc_and_diag(int i_set);
         int H_full_calc  (double * H );
         int H_full_calc_i(double * Hi);
+        int H_mult(int n0, int n_s);
+        
+        int H_mult_E_r(double * __restrict__ ci_O, int n0, int n_s, int ld,
+                       double * __restrict__ ci_I,
+                       int i_th, int n_th);
+        
+        int H_mult_E_i(double * __restrict__ ci_O, int n0, int n_s, int ld,
+                       double * __restrict__ ci_I,
+                       int i_th, int n_th, char C);
+        
+        int H_mult_EE (double * __restrict__ ci_O, int n0, int n_s, int ld,
+                       double * __restrict__ ci_I,
+                       int i_th, int n_th);
+        
+        int H_mult_EEE(double * __restrict__ ci_O, int n0, int n_s, int ld,
+                       double * __restrict__ ci_I,
+                       int i_th, int n_th);
+        
         
         ~aldet_rel_data();
 

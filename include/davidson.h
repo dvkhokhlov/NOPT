@@ -3,16 +3,150 @@
 # include "inp_par_read.h"
 # include "aldet.h"
 # include "CIS.h"
+# include "blas_link.h"
+# include "common_vars.h"
+# include "etc.h"
+# include "matr.h"
+#include <memory>
+
 
 // written based on  SIAM J. ScI. COMPUT. Vol. 15, No. 1, pp. 62-76, January 1994
 // see p. 65
+
+class davidson_wf{
+    
+    public:
+        virtual ~davidson_wf();
+        
+        virtual void init_internal() = 0;
+        
+        virtual int alloc_lb(int n_bf, int sparsed_Hc) = 0;
+        
+        virtual int H_mult_lb(int n) = 0;
+        
+        virtual int n_s() = 0;
+        
+        virtual int calc_H_S_bf(double * H_bf, double * S_bf, int n) = 0;
+        
+        virtual int read_states() = 0;
+        
+        virtual double * Hv() = 0;
+        
+        virtual double * coef() = 0;
+        
+        virtual double * H_diag_appr() = 0;
+        
+        virtual int H_mult(int n, int ld) = 0;
+        
+        virtual long long n_ci() = 0;
+        
+        virtual void dgemm(const CBLAS_ORDER Layout, const CBLAS_TRANSPOSE TransA,
+                           const CBLAS_TRANSPOSE TransB, const lapack_int M, const lapack_int N,
+                           const lapack_int K, const double alpha, const double *A,
+                           const lapack_int lda, const double *B, const lapack_int ldb,
+                           const double beta, double *C, const lapack_int ldc) = 0;
+                           
+        virtual int CI_sd_mult_   (double * O, int ld, int l, int n_s, double * C, int n_d, int ld_d) = 0;
+        
+        virtual int CI_sd_mult_tr_(double * O, int ld, int l, int n_s, double * C, int n_d, int ld_d) = 0;
+        
+        virtual int HC_SCE_p_(double * H, double * S, double * C, double * B, double * ev, int n, double eps) = 0;
+    
+        virtual int number_size() = 0;
+        
+        virtual int copy(double * x, int n_s) = 0;
+        
+        virtual int copy_with_renorm_and_filter(double * r, int n_s, int d,
+                                    double * H, double r_conv,
+                                    double * E, double *E_old, double e_conv,
+                                    double * norm) = 0;
+        
+        virtual int transpose_ci_() = 0;
+        
+        virtual int spin_project_(int d,int n) = 0;
+        
+        virtual int print_d_max(int n) = 0;
+        
+        virtual int export_roots(double * x, int n_s, int print, double * E) = 0;
+};
+
+class aldet_davidson_wf final : public davidson_wf {
+    
+    aldet_data* C;        // CAS-CI data, aldet; non-owning: lives in molecule
+    int t_H_lb;           // flag for sparsed H_lb construction;
+    sparsed_CI_vec *   lb = nullptr;// least basis
+    sparsed_CI_vec * H_lb = nullptr;// lb multiplied by Hamiltonian
+    aldet_data V;  // inner aldet workspace
+    // int n_CI;
+    // aldet_data * V_m;  // inner aldet workspace multiple task
+    double * H_lb_d = nullptr;    
+    int max_n_vec;
+    
+    
+    public:
+        aldet_davidson_wf(aldet_data * ext_C, int ext_max_n_vec);
+    
+        void init_internal() override;
+        
+        int alloc_lb(int n_bf, int sparsed_Hc) override;
+        
+        int H_mult_lb(int n);
+        
+        int n_s() override;
+        
+        double * Hv()          override;
+        double * coef()        override;
+        double * H_diag_appr() override;
+        
+        
+        int H_mult(int n, int ld) override;
+        
+        long long n_ci() override;
+            
+        int calc_H_S_bf(double * H_bf, double * S_bf, int n) override;
+        
+        int read_states() override;
+        
+        void dgemm(const CBLAS_ORDER Layout, const CBLAS_TRANSPOSE TransA,
+                   const CBLAS_TRANSPOSE TransB, const lapack_int M, const lapack_int N,
+                   const lapack_int K, const double alpha, const double *A,
+                   const lapack_int lda, const double *B, const lapack_int ldb,
+                   const double beta, double *C, const lapack_int ldc) override;
+        
+        int CI_sd_mult_   (double * O, int ld, int l, int n_s, double * C, int n_d, int ld_d) override;
+        
+        int CI_sd_mult_tr_(double * O, int ld, int l, int n_s, double * C, int n_d, int ld_d) override;
+        
+        int HC_SCE_p_(double * H, double * S, double * C, double * B, double * ev, int n, double eps) override;
+        
+        int number_size() override;
+        
+        int copy(double * x, int n_s) override;
+        
+        int copy_with_renorm_and_filter(double * r, int n_s, int d,
+                                        double * H, double r_conv,
+                                        double * E, double *E_old, double e_conv,
+                                        double * norm) override;
+        
+        int transpose_ci_()override;
+        
+        int spin_project_(int d,int n) override;
+        
+        int print_d_max(int n) override;
+        
+        int export_roots(double * x, int n_s, int print, double * E) override;
+        
+        ~aldet_davidson_wf() override;
+
+};
+
 
 class davidson_solver;
 
 class davidson_solver 
 {
     public:
-        aldet_data * C;// reference to external aldet for input/output 
+        std::unique_ptr<davidson_wf> wf;
         CIS_engine * cis;
         int max_n_vec; // maximal number of vectors (m)
         int n_bf;      // number of basis functions
@@ -23,9 +157,6 @@ class davidson_solver
         double se_min; // orthogonality criterion for S eigenvalue
         double edshift;// energy denominator shift for r[a,i]/(E[a]-H[i,i])
         
-        aldet_data V;  // inner aldet workspace
-        int n_CI;
-        aldet_data * V_m;  // inner aldet workspace multiple task
         
         
         
@@ -46,9 +177,9 @@ class davidson_solver
         int set_par_m(aldet_data * ext_C, dav_par dav,int ext_n_CI);
         int set_par_cis(CIS_engine * ext_cis, dav_par dav);
         int unity_guess(sparsed_CI_vec * s);
-        int read_guess();
+        // int read_guess();
         int run  (int print, int read_states);
-	int run_cis(int print, int read_states);
+        int run_cis(int print, int read_states);
         int run_m(int print, int read_states);
         ~davidson_solver();
     

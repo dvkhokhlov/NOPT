@@ -1,7 +1,6 @@
 #ifndef _BLAS_LINK_H
 #define _BLAS_LINK_H
 
-#include "common_vars.h"
 #include "omp.h"
 // NOPT_BLAS_CBLAS_ONLY (set for the block2 TUs by the Makefile): CBLAS + thread control only.
 // block2 declares its own Fortran LAPACK prototypes, which clang rejects as conflicting with
@@ -25,7 +24,7 @@
 # include "mkl_lapack.h"
 # include "mkl_service.h"
 #endif
-
+#include "common_vars.h"
 
 inline void set_blas_non_par(){
 #ifdef _OPENBLAS

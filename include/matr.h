@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <cstring>
+#ifndef _MATR_H
+#define _MATR_H
 
 inline int set_zero_matr(double *  M, long n){
 //     for(int i=0;i<n;i++)M[i]=0.0;
@@ -161,3 +163,5 @@ double sym_check_for_tensor(double * A, int N, int n, int ld, double f);
 int tensor_symmetrization(double * A, double * s, int N, int n, int ld);
 
 int Cholesky(double * L, double * M, int n, double eps);
+
+#endif
