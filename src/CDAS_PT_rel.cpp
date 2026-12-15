@@ -266,7 +266,7 @@ int CDAS_PT2_rel(molecule * M, cdas_par * cdas, char * job_name){
     aldet_rel_data CI_rel;
     
     CI_rel.get_dim(CAS->CI->as_aldet()->n_act,CAS->CI->as_aldet()->na, CAS->CI->as_aldet()->nb, 2, CAS->CI->as_aldet()->print_number);
-    CI_rel.init_zero_vec(-1,0);
+    CI_rel.init_zero_vec(cdas->cas->n_s, 0);
     
     double * AA = new double[n_act*n_act*n_act*n_act];
     double * AB = new double[n_act*n_act*n_act*n_act];
@@ -277,8 +277,8 @@ int CDAS_PT2_rel(molecule * M, cdas_par * cdas, char * job_name){
     CI_rel.simple_import_data(AA,
                               AB,
                               CAS->CI->as_aldet()->F_act_A,
-                              E0);
-    CI_rel.SO_update(so_x_vv,so_y_vv,so_z_vv);
+                              E0,
+                              so_x_vv,so_y_vv,so_z_vv);
     
     
     CI_rel.gen_ext_ind();
@@ -288,46 +288,22 @@ int CDAS_PT2_rel(molecule * M, cdas_par * cdas, char * job_name){
                            T.RF_PV_AB,
                            T.RF_PH,
                            T.RF_PS);
-    CI_rel.PT_update();
     
-    CI_rel.H_full_calc_and_diag(0);
+    davidson_solver dav;
+    dav.set_par_rel(&CI_rel, cdas->cas->dav);
+    dav.run(1, 0);
+   
     
-    CI_rel.print_states(0,CI_rel.Nd,1);
-        
+    
+//     CI_rel.SO_update();
+//     CI_rel.PT_update();
+//     CI_rel.H_full_calc_and_diag(0);
+//     
+    
+    
     fprintf(out_stream,"\n\nCDAS-PT2 Energy summary:\n");
-    int dim=10;
-    PrintEnergy(CI_rel.E_states[0],10,1);
-
-    fprintf(out_stream,"\n");
-    
-    CI_rel.H_mult(0,dim);
-    double * tmp = new double[dim*dim];
-    
-    cblas_dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
-                dim,dim,CI_rel.Nd,1.0,
-                CI_rel.coef_r[0],CI_rel.n_states[0],
-                CI_rel.Hv_r     ,CI_rel.n_states[0],0.0,
-                tmp    ,dim);//check it!!!!
-    cblas_dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
-                dim,dim,CI_rel.Nd,1.0,
-                CI_rel.coef_i[0],CI_rel.n_states[0],
-                CI_rel.Hv_i     ,CI_rel.n_states[0],1.0,
-                tmp    ,dim);//check it!!!!
-    printf("real\n");
-    PrintMatr10(tmp, dim , dim,0);
-    
-    cblas_dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
-                dim,dim,CI_rel.Nd,1.0,
-                CI_rel.coef_r[0],CI_rel.n_states[0],
-                CI_rel.Hv_i     ,CI_rel.n_states[0],0.0,
-                tmp    ,dim);//check it!!!!
-    cblas_dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
-                dim,dim,CI_rel.Nd,-1.0,
-                CI_rel.coef_i[0],CI_rel.n_states[0],
-                CI_rel.Hv_r     ,CI_rel.n_states[0],1.0,
-                tmp    ,dim);//check it!!!!
-    printf("imaginary\n");
-    PrintMatr10(tmp, dim , dim,0);
+        
+    PrintEnergy(CI_rel.E_states[0],n_s,1);
         
     printf_timer("CDAS-PT2");
     

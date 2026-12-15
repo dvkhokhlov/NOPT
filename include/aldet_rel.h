@@ -2,6 +2,12 @@
 #define ALDET_REL_H
 #include "nopt_typedef.h"
 
+int print_complex_sparsed_CI(sparsed_CI_vec * s, int n_s);
+
+int CI_sd_mult_rel(double * O_r, double * O_i, int ld, sparsed_CI_vec * s, int n_s, double * d_r, double * d_i,int n_d, int ld_d);
+
+int CI_sd_mult_tr_rel(double * O_r, double * O_i, int ld, sparsed_CI_vec * s, int n_s, double * d_r, double * d_i,int n_d, int ld_d);
+
 class aldet_rel_data 
 {
     public:
@@ -53,7 +59,10 @@ class aldet_rel_data
         double * act_INTS_AA;
         double * act_INTS_AB;
         double * act_INTS_BB;
-        
+        double * Sx;
+        double * Sy;
+        double * Sz;
+	
         int do_PT;
         double * T3_AAA;
         double * T3_AAB;
@@ -106,14 +115,24 @@ class aldet_rel_data
         int simple_import_data(double * ext_act_INTS,
                                double * ext_act_INTS_AB,
                                double * ext_F_act,
-                               double   ext_E_core);
+                               double   ext_E_core,
+			       double * ext_Sx, double * ext_Sy, double * ext_Sz);
         
         int U_simple_import_data(double * ext_act_INTS_AA,
                                  double * ext_act_INTS_AB,
                                  double * ext_act_INTS_BB,
                                  double * ext_F_act_A,
                                  double * ext_F_act_B,
-                                 double   ext_E_core);
+                                 double   ext_E_core,
+                                 double * ext_Sx, double * ext_Sy, double * ext_Sz);
+        
+        int rel_simple_import_data(double * ext_act_INTS_AA,
+                                   double * ext_act_INTS_AB,
+                                   double * ext_act_INTS_BB,
+                                   double * ext_F_act_r,
+                                   double * ext_F_act_i,
+                                   double   ext_E_core,
+                                   double * ext_Sx, double * ext_Sy, double * ext_Sz);
         
         int PT2_alloc();
         
@@ -142,7 +161,7 @@ class aldet_rel_data
         int gen_ext_ind_SO();
         
         int PT_update();
-        int SO_update(double * Sx, double * Sy, double * Sz);
+        int SO_update();
         
         int calc_spin_matr(double * S2, double * Sz, double * C_r, double * C_i,int n_s, int ld);
         int init_zero_vec(int n_s, int i_set);
@@ -155,6 +174,9 @@ class aldet_rel_data
         int H_full_calc_i(double * Hi);
         int H_mult(int n0, int n_s);
         
+        int H_mult_sparsed_to_dense(double * ext_Hc_r, double * ext_Hc_i, sparsed_CI_vec * c, ci_int n_s);
+        
+        int H_mult_sparsed_to_sparsed(sparsed_CI_vec * ext_Hc, sparsed_CI_vec * c, ci_int n_s);
         int H_mult_E_r(double * __restrict__ ci_O, int n0, int n_s, int ld,
                        double * __restrict__ ci_I,
                        int i_th, int n_th);
@@ -174,6 +196,9 @@ class aldet_rel_data
         
         ~aldet_rel_data();
 
+        int H_diag_calc();
+        int H_diag_calc_PT();
+        int gen_bf(sparsed_CI_vec * c, int n_s);
         
 };
 

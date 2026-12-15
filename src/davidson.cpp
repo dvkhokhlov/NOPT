@@ -1,7 +1,7 @@
 
 //doCI
-# include "blas_link.h"
 # include "davidson.h"
+# include "blas_link.h"
 # include "matr.h"
 # include "timer.h"
 # include "common_vars.h"
@@ -64,8 +64,8 @@ aldet_davidson_wf::aldet_davidson_wf(aldet_data * ext_C, int ext_max_n_vec){
         
 void aldet_davidson_wf::init_internal() {
     V.gen_ext_ind();
-    if (V.do_PT) V.PT_update();
     V.H_diag_calc();
+    if (V.do_PT) V.PT_update();
     // printf(" ii- %d\n",V.e1_orbs_a[0]);getchar();
 }
 int aldet_davidson_wf::alloc_lb(int n_bf, int sparsed_Hc) {
@@ -97,7 +97,9 @@ int aldet_davidson_wf::H_mult_lb(int n){
 int aldet_davidson_wf::n_s(){return C->n_states[0];}
 
 double * aldet_davidson_wf::Hv()          {return V.Hv         ;}
+double * aldet_davidson_wf::Hv_i()        {return nullptr      ;}
 double * aldet_davidson_wf::coef()        {return V.coef[0]    ;}
+double * aldet_davidson_wf::coef_i()      {return nullptr      ;}
 double * aldet_davidson_wf::H_diag_appr() {return V.H_diag_appr;}
 
 
@@ -135,11 +137,17 @@ int aldet_davidson_wf::read_states(){
     return 0;
 }
 
-void aldet_davidson_wf::dgemm(const CBLAS_ORDER Layout, const CBLAS_TRANSPOSE TransA,
-           const CBLAS_TRANSPOSE TransB, const lapack_int M, const lapack_int N,
-           const lapack_int K, const double alpha, const double *A,
-           const lapack_int lda, const double *B, const lapack_int ldb,
-           const double beta, double *C, const lapack_int ldc){
+int aldet_davidson_wf::transpose_A_to_B_(double * Out, double * Out_i, double * In, double * In_i, int n1, int n2, int ld1, int ld2){
+    
+    return transpose_A_to_B(Out, In, n1, n2, ld1, ld2);
+        
+}
+
+void aldet_davidson_wf::dgemm(const CBLAS_ORDER Layout, const CBLAS_TRANSPOSE TransA, const double conj_A,
+                           const CBLAS_TRANSPOSE TransB, const double conj_B, const lapack_int M, const lapack_int N,
+                           const lapack_int K, const double alpha, const double *A, const double *A_i,
+                           const lapack_int lda, const double *B, const double *B_i, const lapack_int ldb,
+                           const double beta, double *C, double *C_i, const lapack_int ldc){
                
                
     cblas_dgemm(Layout, TransA, TransB, 
@@ -149,18 +157,18 @@ void aldet_davidson_wf::dgemm(const CBLAS_ORDER Layout, const CBLAS_TRANSPOSE Tr
                 C,ldc);
 }
 
-int aldet_davidson_wf::CI_sd_mult_   (double * O, int ld, int l, int n_s, double * C, int n_d, int ld_d){
-    if (l==0)return CI_sd_mult(O, ld,   lb, n_s, C, n_d, ld_d);
-    else     return CI_sd_mult(O, ld, H_lb, n_s, C, n_d, ld_d);
+int aldet_davidson_wf::CI_sd_mult_   (double * O, double * O_i, int ld, int use_H_lb, int n_s, double * C, double * C_i, int n_d, int ld_d){
+    if (use_H_lb==0)return CI_sd_mult(O, ld,   lb, n_s, C, n_d, ld_d);
+    else            return CI_sd_mult(O, ld, H_lb, n_s, C, n_d, ld_d);
     return 0;
 }
 
-int aldet_davidson_wf::CI_sd_mult_tr_(double * O, int ld, int l, int n_s, double * C, int n_d, int ld_d){
-    if (l==0)return CI_sd_mult_tr(O, ld,   lb, n_s, C, n_d, ld_d);
+int aldet_davidson_wf::CI_sd_mult_tr_(double * O, double * O_i, int ld, int use_H_lb, int n_s, double * C, double * C_i, int n_d, int ld_d){
+    if (use_H_lb==0)return CI_sd_mult_tr(O, ld,   lb, n_s, C, n_d, ld_d);
     else if(t_H_lb==0)
         return CI_sd_mult_tr (O, ld, H_lb, n_s, C, n_d, ld_d);
     else{
-        dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
+        cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
                          V.Nd,ld,n_d,1.0,
                          H_lb_d,n_s,
                          C,ld_d,1.0,
@@ -170,7 +178,9 @@ int aldet_davidson_wf::CI_sd_mult_tr_(double * O, int ld, int l, int n_s, double
     return 0;
 }
 
-int aldet_davidson_wf::HC_SCE_p_(double * H, double * S, double * C, double * B, double * ev, int n, double eps){
+int aldet_davidson_wf::HC_SCE_p_(double * H  , double * S  , double * C  , double * B  , 
+                                 double * H_i, double * S_i, double * C_i, double * B_i,
+                                 double * ev, int n, double eps){
     return HC_SCE_p(H, S, C, B, ev, n, eps);
 }
 
@@ -270,6 +280,319 @@ aldet_davidson_wf::~aldet_davidson_wf(){
 }
 
 
+aldet_rel_davidson_wf::aldet_rel_davidson_wf(aldet_rel_data * ext_C, int ext_max_n_vec){
+
+    
+    // 1. copy external variables
+    C         = ext_C        ;
+    max_n_vec = ext_max_n_vec;
+        
+    // 2. initialize internal aldet data
+    // 2.a. initialize
+    V.get_dim(C->n_act, C->n_el, 0/*get_dim calculates n_el=n_a+n_b*/, 1, C->print_number);
+    V.init_zero_vec(max_n_vec,0);
+    // 2.b set references
+    // V.simple_import_data(C->act_INTS_AA, C->act_INTS_AB, C->F_act_A, C->E_core);
+    V.rel_simple_import_data(C->act_INTS_AA,
+                             C->act_INTS_AB,
+                             C->act_INTS_BB,
+                             C->F_act_r,
+                             C->F_act_i,
+                             C->E_core,
+                             C->Sx,
+                             C->Sy,
+                             C->Sz);
+    
+    if(C->do_PT){
+        V.UPT2_import_data(C->T3_AAA,
+                           C->T3_AAB,
+                           C->T3_BBA,
+                           C->T3_BBB,
+                           C->T2_AA,
+                           C->T2_AB,
+                           C->T2_BB,
+                           C->T1_A,
+                           C->T1_B,
+                           C->T0);
+    }
+    
+    if(LINEAR){
+        V.Lambda_act  =C->Lambda_act;
+        V.Lambda_core=C->Lambda_core;
+        V.act_rep_num =C->act_rep_num;
+    }
+    
+    
+    // 2.c. calc diagonal
+    // V.H_diag_calc();
+
+}
+        
+        
+void aldet_rel_davidson_wf::init_internal() {
+    V.gen_ext_ind();
+    V.SO_update();
+    V.H_diag_calc();
+    if (V.do_PT) V.PT_update();
+    // printf(" ii- %d\n",V.e1_orbs_a[0]);getchar();
+}
+int aldet_rel_davidson_wf::alloc_lb(int n_bf, int sparsed_Hc) {
+    t_H_lb=1;
+    // if(sparsed_Hc)if(V.do_PT==0)t_H_lb=0;
+    
+    if(  lb!=nullptr) delete[]   lb;
+    if(H_lb!=nullptr) delete[] H_lb;
+      lb = new sparsed_CI_vec[n_bf+200]; 
+    H_lb = new sparsed_CI_vec[n_bf+200]; 
+
+    int n = V.gen_bf(lb,n_bf);
+    // printf(" alb- %d\n",V.e1_orbs_a[0]);getchar();
+    return n;
+    
+}
+
+int aldet_rel_davidson_wf::H_mult_lb(int n){
+    if(t_H_lb==0){
+        printf("ERROR: aldet_rel_davidson_wf::H_mult_lb t_H_lb=0 is disablled\n");
+        exit(0);
+        // V.H_mult_sparsed_to_sparsed(H_lb, lb, n);
+    }
+    else{
+        if(H_lb_d==nullptr){
+            H_lb_d   = new_double_w_check(1LL*n*V.Nd*2,"dense form of {H x bf} products");
+            H_lb_d_i = H_lb_d+1LL*n*V.Nd;
+        }
+        V.H_mult_sparsed_to_dense(H_lb_d, H_lb_d_i, lb, n);
+    }
+    return t_H_lb;
+}
+
+int aldet_rel_davidson_wf::n_s(){return C->n_states[0];}
+
+double * aldet_rel_davidson_wf::Hv()          {return V.Hv_r       ;}
+double * aldet_rel_davidson_wf::Hv_i()        {return V.Hv_i       ;}
+double * aldet_rel_davidson_wf::coef()        {return V.coef_r[0]  ;}
+double * aldet_rel_davidson_wf::coef_i()      {return V.coef_i[0]  ;}
+double * aldet_rel_davidson_wf::H_diag_appr() {return V.H_diag_appr;}
+
+
+int aldet_rel_davidson_wf::H_mult(int n, int ld){
+    // printf(" Hm- %d\n",V.e1_orbs_a[0]);getchar();
+    return V.H_mult(n, ld);
+    
+}
+
+long long aldet_rel_davidson_wf::n_ci(){return V.Nd;}
+    
+int aldet_rel_davidson_wf::calc_H_S_bf(double * H_bf, double * S_bf, int n){
+    
+    if(t_H_lb==0){
+        printf("ERROR: aldet_rel_davidson_wf::H_mult_lb t_H_lb=0 is disablled\n");
+        exit(0);
+        // CI_ss_mult(H_bf, n, lb, n, H_lb, n);
+    }
+    else
+        CI_sd_mult_rel(H_bf  , H_bf  +1LL*n*n   , n, lb, n, 
+                       H_lb_d, H_lb_d_i, n, n);
+    
+        
+    for(int i=0;i<n;i++)
+        S_bf[i*n+i]=1.0;
+    
+//             printf("H_lb_r\n");
+//             PrintMatr(H_lb_d,V.Nd,n,1);
+//             printf("H_lb_i\n");
+//             PrintMatr(H_lb_d_i,V.Nd,n,1);
+//     
+//             printf("H_bf_r\n");
+//             PrintMatr(H_bf,V.Nd,n,1);
+//             printf("H_bf_i\n");
+//             PrintMatr(H_bf+n*n,V.Nd,n,1);
+
+    
+    // lapack_herm_diag(H_bf  , H_bf  +1LL*n*n, S_bf, n);
+    
+    // PrintEnergy(S_bf,n,0);
+    
+    // exit(0);
+
+    
+    return 0;
+}
+
+int aldet_rel_davidson_wf::read_states(){
+    
+    int n_st =n_s();
+    for(int i=0;i<V.Nd;i++)
+    for(int j=0;j<n_st;j++){
+        V.coef_r[0][i*max_n_vec+j]=C->coef_r[0][i*n_st+j];
+        V.coef_i[0][i*max_n_vec+j]=C->coef_i[0][i*n_st+j];
+    }
+    
+    return 0;
+}
+
+int aldet_rel_davidson_wf::transpose_A_to_B_(double * Out, double * Out_i, double * In, double * In_i, int n1, int n2, int ld1, int ld2){
+    
+    return herm_transpose_A_to_B(Out, Out_i, In, In_i, n1, n2, ld1, ld2);
+        
+}
+
+void aldet_rel_davidson_wf::dgemm(const CBLAS_ORDER Layout, const CBLAS_TRANSPOSE TransA, const double conj_A,
+                           const CBLAS_TRANSPOSE TransB, const double conj_B, const lapack_int M, const lapack_int N,
+                           const lapack_int K, const double alpha, const double *A, const double *A_i,
+                           const lapack_int lda, const double *B, const double *B_i, const lapack_int ldb,
+                           const double beta, double *C, double *C_i, const lapack_int ldc){
+               
+    cblas_dgemm(Layout, TransA, TransB, 
+                M, N, K, alpha,           
+                A, lda,            
+                B, ldb, beta,            
+                C,ldc);
+    
+    cblas_dgemm(Layout, TransA, TransB, 
+                M, N, K, alpha*conj_A,           
+                A_i, lda,            
+                B, ldb, beta,            
+                C_i,ldc);
+    
+    cblas_dgemm(Layout, TransA, TransB, 
+                M, N, K, alpha*conj_B,           
+                A, lda,            
+                B_i, ldb, 1.0,//beta is needed only once            
+                C_i,ldc);
+    
+    cblas_dgemm(Layout, TransA, TransB, 
+                M, N, K, -alpha*conj_A*conj_B,           
+                A_i, lda,            
+                B_i, ldb, 1.0,//beta is needed only once            
+                C,ldc);
+    
+}
+
+int aldet_rel_davidson_wf::CI_sd_mult_   (double * O, double * O_i, int ld, int use_H_lb, int n_s, double * C, double * C_i, int n_d, int ld_d){
+    
+    if (use_H_lb==0)return CI_sd_mult_rel(O, O_i, ld,   lb, n_s, C, C_i, n_d, ld_d);
+    else            return CI_sd_mult_rel(O, O_i, ld, H_lb, n_s, C, C_i, n_d, ld_d);
+    return 0;
+}
+
+int aldet_rel_davidson_wf::CI_sd_mult_tr_(double * O, double * O_i, int ld, int use_H_lb, int n_s, double * C, double * C_i, int n_d, int ld_d){
+    
+    if (use_H_lb==0)return CI_sd_mult_tr_rel(O, O_i, ld,   lb, n_s, C, C_i, n_d, ld_d);
+    else if(t_H_lb==0)
+        return CI_sd_mult_tr_rel(O, O_i, ld, H_lb, n_s, C, C_i, n_d, ld_d);
+    else{
+        
+            // printf("H_lb_r\n");
+            // PrintMatr(H_lb_d,V.Nd,n_s,1);
+            // printf("H_lb_i\n");
+            // PrintMatr(H_lb_d_i,V.Nd,n_s,1);
+        
+        
+        dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasTrans,1.0,
+                         V.Nd,ld,n_d,1.0,
+                         H_lb_d,H_lb_d_i,n_s,
+                         C,C_i,ld_d,1.0,
+                         O,O_i,ld);
+
+    }
+    return 0;
+}
+
+int aldet_rel_davidson_wf::HC_SCE_p_(double * H  , double * S  , double * C  , double * B  , 
+                                     double * H_i, double * S_i, double * C_i, double * B_i,
+                                     double * ev, int n, double eps){
+    
+    return HC_SCE_p_complex(H  , S  , C  , B  ,
+                            H_i, S_i, C_i, B_i,
+                            ev, n, eps);
+}
+
+int aldet_rel_davidson_wf::number_size(){return 2;}
+
+int aldet_rel_davidson_wf::copy(double * x, int n_s){
+    
+    for(int i=0;i<V.Nd;i++)
+    for(int j=0;j<n_s;j++){
+        V.coef_r[0][i*max_n_vec+j]=x[i*n_s+j                        ];
+        V.coef_i[0][i*max_n_vec+j]=x[i*n_s+j+1LL*V.Nd*C->n_states[0]];
+    }
+        
+    return 0;
+}
+
+int aldet_rel_davidson_wf::copy_with_renorm_and_filter(double * r, int n_s, int d0,
+                                double * H, double r_conv,
+                                double * E, double *E_old, double e_conv,
+                                double * norm){
+    
+    
+    for(int i=0;i<V.Nd;i++)
+    for(int j=0, d=d0;j<n_s;j++)
+        if((H[j*n_s+j]>r_conv)&&(fabs(E[j]-E_old[j])>e_conv)){
+            V.coef_r[0][i*max_n_vec+d]=r[i*n_s+j                        ]/norm[j];
+            V.coef_i[0][i*max_n_vec+d]=r[i*n_s+j+1LL*V.Nd*C->n_states[0]]/norm[j];;
+            d++;
+        }
+        
+    return 0;
+}
+
+int aldet_rel_davidson_wf::transpose_ci_(){return 0;}
+
+int aldet_rel_davidson_wf::spin_project_(int d,int n){return 0;}
+
+int aldet_rel_davidson_wf::print_d_max(int n){return 0;}
+
+int aldet_rel_davidson_wf::export_roots(double * x, int n_s, int print, double * E) {
+    
+    if(print){
+        for(int i=0; i<n_s; i++)V.E_states[0][i]=E[i];
+        fprintf(out_stream,"\n\nCAS_CI WaveFunctions:\n\n");
+    }
+    V.print_states(0,n_s,print);
+    
+    fflush(out_stream);
+    
+    
+    //export roots to the external storage
+    
+    // V.spin_project(x, n_s, n_s);
+    for(int i=0;i<C->Nd;i++)
+        for(int j=0;j<n_s;j++){
+            C->coef_r[0][i*n_s+j]=x[i*n_s+j];
+            C->coef_i[0][i*n_s+j]=x[i*n_s+j+1LL*V.Nd*C->n_states[0]];
+        }
+    
+    for(int i=0;i<n_s;i++)
+        C->E_states[0][i]=E[i];
+    for(int i=0;i<n_s;i++)
+        C->S2[0][i]=V.S2[0][i];
+    if(LINEAR){
+        printf("WARNING: linear is not supported by aldet_rel\n");
+        exit(1);
+    }
+        
+    // for(int i=0;i<n_s;i++)
+        // C->L2[0][i]=V.L2[0][i];
+    // if(LINEAR)
+    // for(int i=0;i<n_s;i++)
+        // C->P[0][i]=V.P[0][i];
+        
+    
+    return 0;
+}
+
+
+aldet_rel_davidson_wf::~aldet_rel_davidson_wf(){
+    if(  lb  !=nullptr) delete[]   lb  ;
+    if(H_lb  !=nullptr) delete[] H_lb  ;
+    if(H_lb_d!=nullptr) delete[] H_lb_d;
+}
+
+
+
 
 
 davidson_solver::davidson_solver(){
@@ -285,9 +608,9 @@ davidson_solver::davidson_solver(){
     
 }
 
-int davidson_solver::set_par(aldet_data * ext_C, dav_par dav){
+int davidson_solver::copy_dav_par(dav_par dav){
     
-    // 1. copy external variables
+    // copy external variables
     max_n_vec = dav.n_s;
     n_bf      = dav.n_bf;
     max_it    = dav.max_it;
@@ -305,11 +628,36 @@ int davidson_solver::set_par(aldet_data * ext_C, dav_par dav){
         exit(1);
     }
     
+    return 0;
+    
+}
+    
+int davidson_solver::set_par(aldet_data * ext_C, dav_par dav){
+    
+    copy_dav_par(dav);
+
     wf = std::make_unique<aldet_davidson_wf>(ext_C, max_n_vec);
     
+    alloc_work_space();
     
+    return 0;
     
-    // 3. allocate memory
+}
+
+int davidson_solver::set_par_rel(aldet_rel_data * ext_C, dav_par dav){
+    
+    copy_dav_par(dav);
+
+    wf = std::make_unique<aldet_rel_davidson_wf>(ext_C, max_n_vec);
+    
+    alloc_work_space();
+    
+    return 0;
+    
+}
+
+
+int davidson_solver::alloc_work_space(){
     
     long long size = 1LL*wf->n_ci()*wf->n_s()*wf->number_size();
     H     = new_double_w_check(1LL*max_dim*max_dim*wf->number_size() ,"CI effective matrix");
@@ -318,6 +666,12 @@ int davidson_solver::set_par(aldet_data * ext_C, dav_par dav){
     x     = new_double_w_check(size                                  ,"CI vector");
     r     = new_double_w_check(size                                  ,"CI residue vector");
     Hx    = new_double_w_check(size                                  ,"CI {H x vector} product");
+    
+    //for complex only
+    x_i     = x  + 1LL*wf->n_ci()*wf->n_s();
+    r_i     = r  + 1LL*wf->n_ci()*wf->n_s();
+    Hx_i    = Hx + 1LL*wf->n_ci()*wf->n_s();
+    
     
     
     return 0;
@@ -489,8 +843,11 @@ int davidson_solver::run(int print, int read_states){
     double * S = new double[1LL*max_dim*max_dim*number_size];
     double * B = new double[1LL*max_dim*max_dim*number_size];
     double * c = new double[1LL*max_dim*max_dim*number_size];
+    double * S_i = S+1LL*max_dim*max_dim;
+             H_i = H+1LL*max_dim*max_dim;
+    double * c_i = c+1LL*max_dim*max_dim;
+    double * B_i = B+1LL*max_dim*max_dim;
     double * norm = new double [n_s];
-    
     
     
     double * H_bf = new double[1LL*n*n*number_size];
@@ -510,12 +867,13 @@ int davidson_solver::run(int print, int read_states){
                 
     double d_max;
     
-    double * Hv   = wf->Hv();
-    double * coef = wf->coef();
+    double * Hv     = wf->Hv();
+    double * Hv_i   = wf->Hv_i();
+    double * coef   = wf->coef();
+    double * coef_i = wf->coef_i();
     double * H_diag_appr = wf->H_diag_appr();
     
     int n_ci = wf->n_ci();
-        
     
     while(true){
         
@@ -529,76 +887,78 @@ int davidson_solver::run(int print, int read_states){
             exit(1);
         }
         
-        set_zero_matr(H,dim*dim*number_size);
-        set_zero_matr(S,dim*dim*number_size);
+        set_zero_matr(H,max_dim*max_dim*number_size);
+        set_zero_matr(S,max_dim*max_dim*number_size);
         
         for(int i=0;i<number_size;i++)
         for(int j=0;j<n          ;j++)
         for(int k=0;k<n          ;k++)
-            H[i*dim*dim+j*dim+k]=H_bf[i*n*n+j*n+k];
-        
+            H[i*max_dim*max_dim+j*dim+k]=H_bf[i*n*n+j*n+k];
+
         for(int i=0;i<number_size;i++)
         for(int j=0;j<n          ;j++)
         for(int k=0;k<n          ;k++)
-            S[i*dim*dim+j*dim+k]=S_bf[i*n*n+j*n+k];
+            S[i*max_dim*max_dim+j*dim+k]=S_bf[i*n*n+j*n+k];
         
         
         if(dim>n){
             wf->H_mult(n0,dim-n);
-            Hv   = wf->Hv(); // H_mult can update Hv (and must do it at least once)
-//             printf_timer("H_mult");
-            wf->dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
+            Hv   = wf->Hv()  ; // H_mult can update Hv (and must do it at least once)
+            Hv_i = wf->Hv_i(); // H_mult can update Hv (and must do it at least once)
+            wf->dgemm(CblasRowMajor,CblasTrans,-1.0,CblasNoTrans,1.0,
                                  dim-n,dim-n,n_ci,1.0,
-                                 coef,max_n_vec,
-                                 Hv,max_n_vec,0.0,
-                                 H + (dim+1)*n ,dim);
+                                 coef,coef_i,max_n_vec,
+                                 Hv,Hv_i,max_n_vec,0.0,
+                                 H + (dim+1)*n ,H_i + (dim+1)*n ,dim);
             
-            wf->CI_sd_mult_(H + n, dim, 0, n, Hv, dim-n, max_n_vec);
+            wf->CI_sd_mult_(H + n, H_i + n, dim, 0, n, Hv, Hv_i, dim-n, max_n_vec);
             
-            transpose_A_to_B(H + dim*n, H + n, dim-n, n,dim,dim);
+            wf->transpose_A_to_B_(H + dim*n, H_i + dim*n, H + n, H_i + n, dim-n, n,dim,dim);
             
             
-            wf->dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
+            wf->dgemm(CblasRowMajor,CblasTrans,-1.0,CblasNoTrans,1.0,
                                  dim-n,dim-n,n_ci,1.0,
-                                 coef,max_n_vec,
-                                 coef,max_n_vec,0.0,
-                                 S + (dim+1)*n ,dim);
+                                 coef,coef_i,max_n_vec,
+                                 coef,coef_i,max_n_vec,0.0,
+                                 S + (dim+1)*n , S_i + (dim+1)*n ,dim);
             
-            wf->CI_sd_mult_(S + n, dim, 0, n, coef, dim-n, max_n_vec);
-            transpose_A_to_B(S + dim*n, S + n, dim-n, n,dim,dim);
+            wf->CI_sd_mult_(S + n, S_i + n, dim, 0, n, coef, coef_i, dim-n, max_n_vec);
+            
+            wf->transpose_A_to_B_(S + dim*n, S_i + dim*n, S + n, S_i + n, dim-n, n,dim,dim);
+            
         }
+        
+        wf->HC_SCE_p_(H  ,S  ,c  ,B  ,
+                      H_i,S_i,c_i,B_i,
+                      E,dim,se_min);
+       
+        
+        wf->dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasTrans,1.0,
+                             n_ci,n_s,dim-n,1.0,
+                             coef,coef_i,max_n_vec,
+                             c+n, c_i+n, dim,0.0,
+                             x, x_i, n_s);
+        
+        wf->CI_sd_mult_tr_(x, x_i, n_s, 0, n, c, c_i, n_s, dim);
 
-        wf->HC_SCE_p_(H,S,c,B,E,dim,se_min);
-        
-        wf->dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
+        wf->dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasTrans,1.0,
                              n_ci,n_s,dim-n,1.0,
-                             coef,max_n_vec,
-                             c+n,dim,0.0,
-                             x,n_s);
+                             Hv,Hv_i,max_n_vec,
+                             c+n, c_i+n, dim,0.0,
+                             Hx, Hx_i, n_s);
         
-        wf->CI_sd_mult_tr_(x, n_s, 0, n, c, n_s, dim);
+        wf->CI_sd_mult_tr_(Hx, Hx_i, n_s, 1, n, c, c_i, n, dim);
         
-        
-        
-        wf->dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
-                             n_ci,n_s,dim-n,1.0,
-                             Hv,max_n_vec,
-                             c+n,dim,0.0,
-                             Hx,n_s);
-        wf->CI_sd_mult_tr_(Hx, n_s, 1, n, c, n, dim);
-                
         for(int i=0;i<number_size;i++)
         for(int j=0;j<n_ci;j++)
         for(int k=0;k<n_s ;k++)
             r[i*n_s*n_ci+j*n_s+k]=E[k]*x[i*n_s*n_ci+j*n_s+k]-Hx[i*n_s*n_ci+j*n_s+k];
         
-        
-            
-        wf->dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
+        wf->dgemm(CblasRowMajor,CblasTrans,-1.0,CblasNoTrans,1.0,
                              n_s,n_s,n_ci,1.0,
-                             r,n_s,
-                             r,n_s,0.0,
-                             H ,n_s);
+                             r,r_i,n_s,
+                             r,r_i,n_s,0.0,
+                             H, H_i, n_s);
         
 
         if(print){
@@ -667,22 +1027,7 @@ int davidson_solver::run(int print, int read_states){
         
         wf->transpose_ci_();
         if(print)wf->print_d_max(dim-n);
-//         else{
-//             d_max=0;
-//             for(int i=0;i<n_s;i++)
-//                 if(d_max<fabs(E[i]-E_old[i]))d_max=fabs(E[i]-E_old[i]);
-//             // fprintf(stderr,"\rdavidson iter %3d, dE=% .3e",n_step,d_max);
-//             d_max=0;
-//             for(int i=0;i<n_s;i++)
-//                 if(d_max<H[i*n_s+i])d_max=H[i*n_s+i];
-//             // fprintf(stderr,", dR=%.3e",d_max);
-//             if(V.Na==V.Nb)if(V.mult!=0){
-//                 d_max=sym_check_for_tensor(coef, V.Na,dim-n,V.n_states[0], -V.sym_ab);
-//                 // fprintf(stderr,", m.d.s.=%.3e",d_max);
-//                 
-//             }
-//             
-//         }
+
         memcpy(E_old,E,sizeof(double)*n_s);
         fflush(out_stream);
         

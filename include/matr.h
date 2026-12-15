@@ -34,6 +34,7 @@ int sort_int_array(int * A, int n);
 
 int transpose(double * M, int n1, int n2);
 int transpose_A_to_B(double * Out, double * In, int n1, int n2, int ld1, int ld2);
+int herm_transpose_A_to_B(double * Out, double * Out_i, double * In, double * In_i, int n1, int n2, int ld1, int ld2);
 
 int transpose_3d_abc_to_bac(double * Out, double * In, int na, int nb, int nc);
 int transpose_3d_abc_to_acb(double * Out, double * In, int na, int nb, int nc);
@@ -58,6 +59,9 @@ int tr_and_diag(double * H, double * M, double * B, double * V, double * E, int 
 int S05_calc(double * S, double * M, double * P, int n);
 
 int S05_calc_p(double * S, double * M, double * P, int n, double eps);
+
+int S05_calc_p_complex(double * S  , double * M  , double * P  , 
+                       double * S_i, double * M_i, double * P_i, int n, double eps);
 
 int adj_constr_by_svd(double * O, double * L, double * R, double * S, double * B, int n, double sc);
 
@@ -144,6 +148,9 @@ int HC_SCE(double * H, double * S, double * C, double * B, double * ev, int n);
 int HC_SCE_test(double * H, double * S, double * C, double * B, double * ev, int n);
 int HPC_SPCE(double * H, double * S, double * P, double * C, double * B, double * ev, int n);
 int HC_SCE_p(double * H, double * S, double * C, double * B, double * ev, int n, double eps);
+int HC_SCE_p_complex(double * H  , double * S  , double * C  , double * B  , 
+                     double * H_i, double * S_i, double * C_i, double * B_i,
+                     double * ev, int n, double eps);
 int HC_SCE_low(double * H, double * S, double * C, double * B, double * ev, int n, double eps);
 
 int HSC_CE(double * H, double * S, double * C, double * B, double * ev, int n);

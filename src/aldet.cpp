@@ -4009,7 +4009,7 @@ int aldet_data::print_states(int i_s, int n_s, int print){
     double * S2_loc = new double[n_s*n_s];
     double * L2_loc;
     double * P_loc;
-    int * max_coef = new int[10];
+    int * max_coef = new int[print_number];
     calc_spin_matr(S2_loc,coef[i_s],n_s,n_states[i_s]);
     if(LINEAR){
         L2_loc = new double[n_s*n_s];

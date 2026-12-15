@@ -19,6 +19,119 @@
 
 #define TEST_ALDET
 
+int print_complex_sparsed_CI(sparsed_CI_vec * s, int n_s){
+    
+    double * c;
+    ci_int * a;
+    int l;
+    
+    for(int i=0; i<n_s;i++){
+        a=s[i].n.data();
+        c=s[i].c.data();
+        l=s[i].c.size();
+        if(l!=2){
+            printf("ERROR: aldet_rel uses c.size()=2 only\n");
+            exit(1);
+        }
+        l=s[i].n.size();
+        if(l!=1){
+            printf("ERROR: aldet_rel uses n.size()=1 only\n");
+            exit(1);
+        }
+        printf("c(%d) = (%e, %e)\n",a[0],c[0],c[1]);
+    }
+        
+    return 0;
+}
+
+
+//multiplication <s|d>; bra vector is conjugated(!)
+int CI_sd_mult_rel(double * O_r, double * O_i, int ld, sparsed_CI_vec * s, int n_s, double * d_r, double * d_i,int n_d, int ld_d){
+    
+    double * c;
+    ci_int * a;
+    int l;
+    
+    for(int i=0; i<n_s;i++){
+        l=s[i].n.size();
+        a=s[i].n.data();
+        c=s[i].c.data();
+        l=s[i].c.size();
+        if(l!=2){
+            printf("ERROR: aldet_rel uses c.size()=2 only\n");
+            exit(1);
+        }
+        l=s[i].n.size();
+        if(l!=1){
+            printf("ERROR: aldet_rel uses n.size()=1 only\n");
+            exit(1);
+        }
+        set_zero_matr(O_r+i*ld,n_d);
+        set_zero_matr(O_i+i*ld,n_d);
+
+        
+        //(c[0]+I c[1])^* (d_r + I d_i)= c[0] d_r + I c[0] d_i - I c[1] d_r + c[1] d_i
+        for(int j=0;j<n_d;j++){
+            O_r[i*ld+j]+=d_r[a[0]*ld_d+j]*c[0];
+            O_i[i*ld+j]-=d_r[a[0]*ld_d+j]*c[1];
+            O_i[i*ld+j]+=d_i[a[0]*ld_d+j]*c[0];
+            O_r[i*ld+j]+=d_i[a[0]*ld_d+j]*c[1];
+        }
+    }
+    
+    return 0;
+    
+}
+
+int CI_sd_mult_tr_rel(double * O_r, double * O_i, int ld, sparsed_CI_vec * s, int n_s, double * d_r, double * d_i,int n_d, int ld_d){
+    
+    double * c;
+    ci_int * a;
+    int l;
+    
+    // printf("d_r\n");
+    // PrintMatr(d_r,n_s,n_s,1);
+    // printf("d_i\n");
+    // PrintMatr(d_i,n_s,n_s,1);
+    
+    
+    for(int i=0; i<n_s;i++){
+        l=s[i].n.size();
+        a=s[i].n.data();
+        c=s[i].c.data();
+        l=s[i].c.size();
+        if(l!=2){
+            printf("ERROR: aldet_rel uses c.size()=2 only\n");
+            exit(1);
+        }
+        l=s[i].n.size();
+        if(l!=1){
+            printf("ERROR: aldet_rel uses n.size()=1 only\n");
+            exit(1);
+        }
+        // set_zero_matr(O_r+i*ld,n_d);
+        // set_zero_matr(O_i+i*ld,n_d);
+
+        
+        //(c[0]+I c[1]) (d_r + I d_i)= c[0] d_r + I c[0] d_i + I c[1] d_r - c[1] d_i
+        for(int j=0;j<n_d;j++){
+            O_r[a[0]*n_d+j]+=d_r[j*ld_d+i]*c[0];
+            O_i[a[0]*n_d+j]+=d_r[j*ld_d+i]*c[1];
+            O_i[a[0]*n_d+j]+=d_i[j*ld_d+i]*c[0];
+            O_r[a[0]*n_d+j]-=d_i[j*ld_d+i]*c[1];
+        }
+    }
+    // printf("O_r\n");
+    // PrintMatr(O_r,n_s,n_s,1);
+    // printf("O_i\n");
+    // PrintMatr(O_i,n_s,n_s,1);
+    
+    
+    return 0;
+    
+}
+
+
 aldet_rel_data::aldet_rel_data(){
     
     import_done=0;
@@ -86,6 +199,10 @@ aldet_rel_data::aldet_rel_data(){
     act_INTS_AA = NULL;
     act_INTS_AB = NULL;
     act_INTS_BB = NULL;
+    Sx          = NULL;
+    Sy          = NULL;
+    Sz          = NULL;
+
     T3_AAA     = NULL;
     T3_AAB     = NULL;
     T3_BBA     = NULL;
@@ -166,6 +283,11 @@ int aldet_rel_data::get_dim(int ext_n_act, int ext_na, int ext_nb, int ext_n_set
     act_INTS_BB = new double[n_act*n_act*n_act*n_act];
     F_act_r     = new double[n_act*n_act*4          ];
     F_act_i     = new double[n_act*n_act*4          ];
+    
+    Sx          = new double[n_act*n_act            ];
+    Sy          = new double[n_act*n_act            ];
+    Sz          = new double[n_act*n_act            ];
+    
 //     F_act_B     = F_act_r+n_act*n_act;
     
     e1_ind  = new ci_int[Nd*n_e1];
@@ -216,9 +338,10 @@ int aldet_rel_data::get_dim(int ext_n_act, int ext_na, int ext_nb, int ext_n_set
 }
 
 int aldet_rel_data::simple_import_data(double * ext_act_INTS,
-                                   double * ext_act_INTS_AB,
-                                   double * ext_F_act,
-                                   double   ext_E_core){
+                                       double * ext_act_INTS_AB,
+                                       double * ext_F_act,
+                                       double   ext_E_core,
+                                       double * ext_Sx, double * ext_Sy, double * ext_Sz){
     
     if(n_act==0){
         printf("ERROR: can not import arrays to aldet_rel_data wth n_act=0\n");
@@ -229,6 +352,11 @@ int aldet_rel_data::simple_import_data(double * ext_act_INTS,
     memcpy(act_INTS_AA, ext_act_INTS   , sizeof(double)*n_act*n_act*n_act*n_act);
     memcpy(act_INTS_AB, ext_act_INTS_AB, sizeof(double)*n_act*n_act*n_act*n_act);
     memcpy(act_INTS_BB, ext_act_INTS   , sizeof(double)*n_act*n_act*n_act*n_act);
+    
+    memcpy(Sx, ext_Sx, sizeof(double)*n_act*n_act);
+    memcpy(Sy, ext_Sy, sizeof(double)*n_act*n_act);
+    memcpy(Sz, ext_Sz, sizeof(double)*n_act*n_act);
+        
     set_zero_matr(F_act_r,n_act*n_act*4);
     for(int i=0;i<n_act;i++)
     for(int j=0;j<n_act;j++)
@@ -249,11 +377,12 @@ int aldet_rel_data::simple_import_data(double * ext_act_INTS,
 }
 
 int aldet_rel_data::U_simple_import_data(double * ext_act_INTS_AA,
-                                     double * ext_act_INTS_AB,
-                                     double * ext_act_INTS_BB,
-                                     double * ext_F_act_A,
-                                     double * ext_F_act_B,
-                                     double   ext_E_core){
+                                         double * ext_act_INTS_AB,
+                                         double * ext_act_INTS_BB,
+                                         double * ext_F_act_A,
+                                         double * ext_F_act_B,
+                                         double   ext_E_core,
+                                         double * ext_Sx, double * ext_Sy, double * ext_Sz){
     
 //     if(n_act==0){
         printf("ERROR: U import doesn't work for rel.");//can not import arrays to aldet_rel_data wth n_act=0\n");
@@ -264,6 +393,12 @@ int aldet_rel_data::U_simple_import_data(double * ext_act_INTS_AA,
     memcpy(act_INTS_AA, ext_act_INTS_AA, sizeof(double)*n_act*n_act*n_act*n_act);
     memcpy(act_INTS_AB, ext_act_INTS_AB, sizeof(double)*n_act*n_act*n_act*n_act);
     memcpy(act_INTS_BB, ext_act_INTS_BB, sizeof(double)*n_act*n_act*n_act*n_act);
+    
+    memcpy(Sx, ext_Sx, sizeof(double)*n_act*n_act);
+    memcpy(Sy, ext_Sy, sizeof(double)*n_act*n_act);
+    memcpy(Sz, ext_Sz, sizeof(double)*n_act*n_act);
+    
+    
     set_zero_matr(F_act_r,n_act*n_act*4);
     for(int i=0;i<n_act;i++)
     for(int j=0;j<n_act;j++)
@@ -283,6 +418,41 @@ int aldet_rel_data::U_simple_import_data(double * ext_act_INTS_AA,
     return 0;
     
 }
+
+int aldet_rel_data::rel_simple_import_data(double * ext_act_INTS_AA,
+                                           double * ext_act_INTS_AB,
+                                           double * ext_act_INTS_BB,
+                                           double * ext_F_act_r,
+                                           double * ext_F_act_i,
+                                           double   ext_E_core,
+                                           double * ext_Sx, double * ext_Sy, double * ext_Sz){
+    
+    memcpy(act_INTS_AA, ext_act_INTS_AA, sizeof(double)*n_act*n_act*n_act*n_act);
+    memcpy(act_INTS_AB, ext_act_INTS_AB, sizeof(double)*n_act*n_act*n_act*n_act);
+    memcpy(act_INTS_BB, ext_act_INTS_BB, sizeof(double)*n_act*n_act*n_act*n_act);
+    
+    memcpy(Sx, ext_Sx, sizeof(double)*n_act*n_act);
+    memcpy(Sy, ext_Sy, sizeof(double)*n_act*n_act);
+    memcpy(Sz, ext_Sz, sizeof(double)*n_act*n_act);
+    
+    for(int i=0;i<2*n_act;i++)
+    for(int j=0;j<2*n_act;j++)
+        F_act_r[i*2*n_act+j]=ext_F_act_r[i*2*n_act+j];
+    for(int i=0;i<2*n_act;i++)
+    for(int j=0;j<2*n_act;j++)
+        F_act_i[i*2*n_act+j]=ext_F_act_i[i*2*n_act+j];
+    
+
+    E_core      = ext_E_core    ;
+    
+    import_done=1;
+    
+    
+    return 0;
+    
+}
+
+
 
 int aldet_rel_data::PT2_alloc(){
     
@@ -345,11 +515,11 @@ int aldet_rel_data::UPT2_import_data(double * ext_T3_AAA,
                                  double * ext_T1_B,
                                  double   ext_T0){
     
-//     if(n_act==0){
-        printf("ERROR: U import doesn't work for rel.");//can not import arrays to aldet_rel_data wth n_act=0\n");
-//         printf("       it means that you use corrupted version of NOPT\n");
+    if(n_act==0){
+        printf("ERROR: U import can not import arrays to aldet_rel_data wth n_act=0\n");
+        printf("       it means that you use corrupted version of NOPT\n");
         exit(0);
-//     }
+    }
     
     PT2_alloc();
     
@@ -420,7 +590,7 @@ int aldet_rel_data::PT_update(){
         F_act_r[(i+n_act)*2*n_act+j+n_act]+=T1_B[i*n_act+j];
     
         
-//     H_diag_calc_PT();
+    H_diag_calc_PT();
     
 //     for(int i=0;i<Nd;i++)
 //         H_diag[i]+=T0;
@@ -430,7 +600,7 @@ int aldet_rel_data::PT_update(){
     return 0;
 }
 
-int aldet_rel_data::SO_update(double * Sx, double * Sy, double * Sz){
+int aldet_rel_data::SO_update(){
     
     for(int i=0;i<n_act;i++)
     for(int j=0;j<n_act;j++)
@@ -1249,7 +1419,7 @@ int aldet_rel_data::H_full_calc_and_diag(int i_set){
     
     H_full_calc  (coef_r[i_set]);
     H_full_calc_i(coef_i[i_set]);
-
+    
     lapack_herm_diag(coef_r[i_set],coef_i[i_set], E_states[i_set], Nd);
     
     transpose(coef_r[i_set],Nd,Nd);
@@ -1371,22 +1541,22 @@ int aldet_rel_data::calc_spin_matr(double * S2, double * Sz, double * C_r, doubl
         Sz_2=Sz_2/2.0;
         Sz_2=Sz_2*(Sz_2-1.0);
         for(int i_s=0;i_s<n_s;i_s++)
-            S_M_c_r[i_CI*n_s+i_s]+= C_r[i_CI*Nd+i_s]*Sz_2;
+            S_M_c_r[i_CI*n_s+i_s]+= C_r[i_CI*ld+i_s]*Sz_2;
         for(int i_s=0;i_s<n_s;i_s++)
-            S_M_c_i[i_CI*n_s+i_s]+= C_i[i_CI*Nd+i_s]*Sz_2;
+            S_M_c_i[i_CI*n_s+i_s]+= C_i[i_CI*ld+i_s]*Sz_2;
                     
     }
     
     
     cblas_dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
                          n_s,n_s,Nd,1.0,
-                         C_r,Nd,
+                         C_r,ld,
                          S_M_c_r,n_s,0.0,
                          S2    ,n_s);
     
     cblas_dgemm(CblasRowMajor,CblasTrans,CblasNoTrans,
                          n_s,n_s,Nd,1.0,
-                         C_i,Nd,
+                         C_i,ld,
                          S_M_c_i,n_s,1.0,
                          S2    ,n_s);
     
@@ -1444,14 +1614,14 @@ int aldet_rel_data::calc_spin_matr(double * S2, double * Sz, double * C_r, doubl
 
 int aldet_rel_data::print_states(int i_s, int n_s, int print){
     
-    print_number=3;
     double * S2_loc = new double[n_s*n_s];
     double * Sz_loc = new double[n_s*n_s];
 //     double * L2_loc;
 //     double * P_loc;
     double * c_2 = new double[Nd];
-    int * max_coef = new int[12];
+    int * max_coef = new int[print_number];
     calc_spin_matr(S2_loc,Sz_loc,coef_r[i_s],coef_i[i_s],n_s,n_states[i_s]);
+    
 //     if(LINEAR){
 //         L2_loc = new double[n_s*n_s];
 //         P_loc  = new double[n_s*n_s];
@@ -1460,7 +1630,7 @@ int aldet_rel_data::print_states(int i_s, int n_s, int print){
 //     }
         
     
-    for(int i=0; i<10; i++){
+    for(int i=0; i<n_s; i++){
 //         S2[i_s][i]=S2_loc[i*n_s+i];
         if(print)fprintf(out_stream,"State %d  E  = % 18.10f S^2 = %.2f",i,E_states[i_s][i],S2_loc[i*n_s+i]);
 //         if(LINEAR){
@@ -1497,11 +1667,74 @@ int aldet_rel_data::print_states(int i_s, int n_s, int print){
     return 0;
 }
 
+int aldet_rel_data::H_mult_sparsed_to_dense(double * ext_Hc_r, double * ext_Hc_i, sparsed_CI_vec * c, ci_int n_s){
+    
+    set_zero_matr(ext_Hc_r,1LL*n_s*Nd);
+    set_zero_matr(ext_Hc_i,1LL*n_s*Nd);
+    
+    ci_int l,i1,k1,ind;
+    double * K;
+    double   h_r,h_i,s,coef;
+    
+    
+    for(ci_int i_s=0; i_s<n_s; i_s++){
+        
+        l=c[i_s].c.size();
+        if(l!=2){
+            printf("ERROR: aldet_rel uses c.size()=2 only\n");
+            exit(1);
+        }
+        l=c[i_s].n.size();
+        if(l!=1){
+            printf("ERROR: aldet_rel uses n.size()=1 only\n");
+            exit(1);
+        }
+        ind = c[i_s].n[0];
+#ifdef TEST_ALDET
+        ext_Hc_r[ind*n_s+i_s]+=/*H_diag[ind]*/E_core*c[i_s].c[0];
+        ext_Hc_i[ind*n_s+i_s]+=/*H_diag[ind]*/E_core*c[i_s].c[1];
+#endif
+#ifndef TEST_ALDET
+        ext_Hc_r[ind*n_s+i_s]+=H_diag[ind]*c[i_s].c[0];
+        ext_Hc_i[ind*n_s+i_s]+=H_diag[ind]*c[i_s].c[1];
+#endif
+        for(ci_int k = 0;k<n_e1;k++){
+            s   = e1_sign[ind*n_e1+k];
+            h_r = F_act_r[e1_orbs[ind*n_e1+k]]*s;
+            h_i = F_act_i[e1_orbs[ind*n_e1+k]]*s;
+            
+            ext_Hc_r[e1_ind[ind*n_e1+k]*n_s+i_s]+=h_r*c[i_s].c[0];
+            ext_Hc_i[e1_ind[ind*n_e1+k]*n_s+i_s]+=h_r*c[i_s].c[1];
+            ext_Hc_i[e1_ind[ind*n_e1+k]*n_s+i_s]+=h_i*c[i_s].c[0];
+            ext_Hc_r[e1_ind[ind*n_e1+k]*n_s+i_s]-=h_i*c[i_s].c[1];
+        }
+        for(ci_int k = 0;k<n_e2;k++){
+            h_r = e2_V[ind*n_e2+k];
+            ext_Hc_r[e2_ind[ind*n_e2+k]*n_s+i_s]+=h_r*c[i_s].c[0];
+            ext_Hc_i[e2_ind[ind*n_e2+k]*n_s+i_s]+=h_r*c[i_s].c[1];
+        }
+        if(do_PT)
+        for(ci_int k = 0;k<n_e3;k++){
+            h_r = e3_V[ind*n_e3+k];
+            ext_Hc_r[e3_ind[ind*n_e3+k]*n_s+i_s]+=h_r*c[i_s].c[0];
+            ext_Hc_i[e3_ind[ind*n_e3+k]*n_s+i_s]+=h_r*c[i_s].c[1];
+            
+        }
+        
+            
+    }
+
+    return 0;
+    
+}
+
+
+
 int aldet_rel_data::H_mult(int n0, int n_s){
     
     if(Hv_r==NULL) {
-        Hv_r     = new double[n_states[0]*Nd];
-        Hv_i     = new double[n_states[0]*Nd];
+        Hv_r     = new double[n_states[0]*Nd*2];
+        Hv_i     = Hv_r+ n_states[0]*Nd;
         // Hv_buf_r = new double[n_states[0]*Nd];
         // Hv_buf_i = new double[n_states[0]*Nd];
         set_zero_matr(Hv_r,n_states[0]*Nd);
@@ -1581,7 +1814,7 @@ int aldet_rel_data::H_mult_E_i(double * __restrict__ ci_O, int n0, int n_s, int 
     for(int i = i_th; i < Nd; i+=n_th)
     for(int k = 0;k<n_e1;k++){
         c =ci_I+e1_ind[i*n_e1+k]*ld;
-        h =F_act_i[e1_orbs[i*n_e1+k]]*e1_sign[i*n_e1+k]*ph;
+        h =-F_act_i[e1_orbs[i*n_e1+k]]*e1_sign[i*n_e1+k]*ph;//F_act is transposed!!!
         
 //         if(i!=e1_ind[i*n_e1+k])
         for(int i_s=n0; i_s<n_s; i_s++){
@@ -1671,6 +1904,113 @@ int compress_H_full_to_H_ab(double * H, double * Hf, aldet_data * CI, aldet_rel_
     
 }
 
+int aldet_rel_data::H_diag_calc(){
+    
+    if(H_diag     ==NULL) H_diag      = new double[/*n_states[0]**/Nd];
+    if(H_diag_appr==NULL) H_diag_appr = new double[/*n_states[0]**/Nd];
+    
+    set_zero_matr(H_diag,/*n_states[0]**/Nd);
+        
+    int N=n_act;
+    
+    int * bit_a = bit;
+    int * bit_b = bit+n_act;
+    
+    double * F_act_r_B = F_act_r+n_act*2*n_act+n_act;
+    
+    for(int i_CI =0/*i_th*/; i_CI<Nd; i_CI++/*+=n_th*/){
+        
+        H_diag[i_CI]=E_core;
+        
+        memset(bit,0,2*n_act*sizeof(int));
+        for (int k=1; k<n_el+1; k++) bit[vec[i_CI*(n_el+1)+k]-1] = 1;
+        
+        for(int t=0  ;t<n_act;t++)if(bit[t]!=0){
+        
+            H_diag[i_CI]+=F_act_r[t*2*N+t];
+            
+            for(int u=t+1;u<N;u++)if(bit_a[u]!=0) H_diag[i_CI]+=act_INTS_AA[((t*N+t)*N+u)*N+u]-act_INTS_AA[((t*N+u)*N+u)*N+t];
+            for(int u=0  ;u<N;u++)if(bit_b[u]!=0) H_diag[i_CI]+=act_INTS_AB[((t*N+t)*N+u)*N+u];
+        }
+        for(int t=0  ;t<N;t++)if(bit_b[t]!=0){
+            H_diag[i_CI]+=F_act_r_B[t*2*N+t];
+//             
+            for(int u=t+1;u<N;u++)if(bit_b[u]!=0) H_diag[i_CI]+=act_INTS_BB[((t*N+t)*N+u)*N+u]-act_INTS_BB[((t*N+u)*N+u)*N+t];
+
+        }
+        
+//         fprintf(out_stream,"H[%d,%d]=%e\n",i_CI, j_CI, H_diag[i_CI]);
+//         if(j_CI==4) return 0;
+    }
+    memcpy(H_diag_appr,H_diag,Nd*sizeof(double));
+
+    
+    return 0;
+    
+}
+
+int aldet_rel_data::H_diag_calc_PT(){
+    
+    if(H_diag     ==NULL) H_diag      = new double[/*n_states[0]**/Nd];
+    if(H_diag_appr==NULL) H_diag_appr = new double[/*n_states[0]**/Nd];
+    
+    set_zero_matr(H_diag,/*n_states[0]**/Nd);
+        
+    int N=n_act;
+    
+    for(int i_CI =0/*i_th*/; i_CI<Nd; i_CI++/*+=n_th*/){
+        
+        H_diag[i_CI]=E_core;
+        
+        memset(bit,0,2*n_act*sizeof(int));
+        for (int k=1; k<n_el+1; k++) bit[vec[i_CI*(n_el+1)+k]-1] = 1;
+        
+        int * bit_a = bit;
+        int * bit_b = bit+n_act;
+        double * F_act_r_B = F_act_r+n_act*2*n_act+n_act;
+        
+        for(int t=0  ;t<N;t++)if(bit_a[t]!=0){
+            H_diag[i_CI]+=F_act_r[t*2*N+t];
+            
+            for(int u=t+1;u<N;u++)if(bit_a[u]!=0) H_diag[i_CI]+=act_INTS_AA[((t*N+t)*N+u)*N+u]-act_INTS_AA[((t*N+u)*N+u)*N+t]
+                                                                      + T2_AA     [((u*N+t)*N+t)*N+u];///check it!!!!!!!
+            for(int u=0  ;u<N;u++)if(bit_b[u]!=0) H_diag[i_CI]+=act_INTS_AB[((t*N+t)*N+u)*N+u];
+        }
+        for(int t=0  ;t<N;t++)if(bit_b[t]!=0){
+            H_diag[i_CI]+=F_act_r_B[t*2*N+t];
+            
+            for(int u=t+1;u<N;u++)if(bit_b[u]!=0) H_diag[i_CI]+=act_INTS_BB[((t*N+t)*N+u)*N+u]-act_INTS_BB[((t*N+u)*N+u)*N+t]
+                                                                      + T2_BB     [((u*N+t)*N+t)*N+u];
+
+        }
+        
+    }
+    memcpy(H_diag_appr,H_diag,Nd*sizeof(double));
+
+    
+    return 0;
+    
+}
+
+int aldet_rel_data::gen_bf(sparsed_CI_vec * s, int n_s){
+    
+    int * gues_num = new int[Nd];
+        
+    find_N_min_els(gues_num, Nd,H_diag,Nd);
+    // for(int i=0;i<Nd;i++)gues_num[i]=i;
+    n_s=min(n_s,Nd);
+    for(int i=0;i<n_s;i++){
+        s[i].c.push_back(1.0);//real
+        s[i].c.push_back(0.0);//imaginary
+        s[i].n.push_back(gues_num[i]);
+        // printf("%d %d\n",i,gues_num[i],s[i].n[0]);   
+    }
+    // getchar();
+    
+    return n_s;
+}
+
+
 aldet_rel_data::~aldet_rel_data(){
     
     if(f   != NULL)delete[] f;
@@ -1695,7 +2035,6 @@ aldet_rel_data::~aldet_rel_data(){
     if(H_diag_appr !=NULL) delete[] H_diag_appr;
     
     if(Hv_r      != NULL) delete[] Hv_r      ;
-    if(Hv_i      != NULL) delete[] Hv_i      ;
     if(Hv_buf_r  != NULL) delete[] Hv_buf_r  ;
     if(Hv_buf_i  != NULL) delete[] Hv_buf_i  ;
     
@@ -1727,19 +2066,21 @@ aldet_rel_data::~aldet_rel_data(){
     
     if(F_act_r    !=NULL) delete[] F_act_r    ;
     if(F_act_i    !=NULL) delete[] F_act_i    ;
-//     if(F_act_B    !=NULL) delete[] F_act_B    ;
     if(act_INTS_AA!=NULL) delete[] act_INTS_AA;
     if(act_INTS_AB!=NULL) delete[] act_INTS_AB;
     if(act_INTS_BB!=NULL) delete[] act_INTS_BB;
-    if(T3_AAA    !=NULL) delete[] T3_AAA    ;
-    if(T3_AAB    !=NULL) delete[] T3_AAB    ;
-    if(T3_BBA    !=NULL) delete[] T3_BBA    ;
-    if(T3_BBB    !=NULL) delete[] T3_BBB    ;
-    if(T2_AA     !=NULL) delete[] T2_AA     ;
-    if(T2_AB     !=NULL) delete[] T2_AB     ;
-    if(T2_BB     !=NULL) delete[] T2_BB     ;
-    if(T1_A      !=NULL) delete[] T1_A      ;
-    if(T1_B      !=NULL) delete[] T1_B      ;
+    if(Sx         !=NULL) delete[] Sx         ;
+    if(Sy         !=NULL) delete[] Sy         ;
+    if(Sz         !=NULL) delete[] Sz         ;
+    if(T3_AAA     !=NULL) delete[] T3_AAA     ;
+    if(T3_AAB     !=NULL) delete[] T3_AAB     ;
+    if(T3_BBA     !=NULL) delete[] T3_BBA     ;
+    if(T3_BBB     !=NULL) delete[] T3_BBB     ;
+    if(T2_AA      !=NULL) delete[] T2_AA      ;
+    if(T2_AB      !=NULL) delete[] T2_AB      ;
+    if(T2_BB      !=NULL) delete[] T2_BB      ;
+    if(T1_A       !=NULL) delete[] T1_A       ;
+    if(T1_B       !=NULL) delete[] T1_B       ;
 
     
 }

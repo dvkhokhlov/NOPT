@@ -4,10 +4,25 @@
 #include <math.h>
 #include <cstring>
 # include "matr.h"
-
+#include "inp_out.h" /// remove after testing
 # include "blas_link.h"
 
 # define max(a,b)  (((a)<(b))?(b):(a))
+
+inline void NOPT_complex_dgemm(const CBLAS_ORDER Layout, 
+                          const CBLAS_TRANSPOSE TransA, const double conj_A,
+                          const CBLAS_TRANSPOSE TransB, const double conj_B, 
+                          const lapack_int M, const lapack_int N, const lapack_int K, 
+                          const double alpha, const double *A, const double *A_i, const lapack_int lda, 
+                          const double *B, const double *B_i, const lapack_int ldb, const double beta, 
+                          double *C, double *C_i, const lapack_int ldc){
+
+    cblas_dgemm(Layout,TransA,TransB,M,N,K, alpha              ,A  ,lda,B    ,ldb,beta,C  ,ldc);
+    cblas_dgemm(Layout,TransA,TransB,M,N,K, alpha*conj_A       ,A_i,lda,B    ,ldb,beta,C_i,ldc);
+    cblas_dgemm(Layout,TransA,TransB,M,N,K, alpha       *conj_B,A  ,lda,B_i  ,ldb, 1.0,C_i,ldc);
+    cblas_dgemm(Layout,TransA,TransB,M,N,K,-alpha*conj_A*conj_B,A_i,lda,B_i  ,ldb, 1.0,C  ,ldc);
+    
+}
 
 
 
@@ -106,6 +121,19 @@ int transpose_A_to_B(double * Out, double * In, int n1, int n2, int ld1, int ld2
     return 0;
 }
 
+int herm_transpose_A_to_B(double * Out, double * Out_i, double * In, double * In_i, int n1, int n2, int ld1, int ld2){
+    
+    for(int i=0;i<n1;i++)
+    for(int j=0;j<n2;j++)
+        Out[i*ld2+j]=In[j*ld1+i];
+
+    for(int i=0;i<n1;i++)
+    for(int j=0;j<n2;j++)
+        Out_i[i*ld2+j]=-In_i[j*ld1+i];
+
+    
+    return 0;
+}
 
 int transpose_3d_abc_to_bac(double * Out, double * In, int na, int nb, int nc){
     
@@ -393,8 +421,6 @@ int S05_calc(double * S, double * M, double * P, int n){
     cblas_dgemm(CblasRowMajor,  CblasTrans,CblasNoTrans,n,n,n,1.0,S,n,tmp,n,0.0,M  ,n); // S*M*S^-1
 
     
-//     mat_mult(gpu_Sm05, gpu_H, gpu_tmp_matrix, n_ao, 0, 1, 1.0, 0.0);
-//     mat_mult(gpu_H, gpu_tmp_matrix, gpu_Sm05, n_ao, 0, 0, 1.0, 0.0);
     delete[] S_eval;
     delete []tmp;
     return 0;
@@ -432,6 +458,59 @@ int S05_calc_p(double * S, double * M, double * P, int n, double eps){
     delete []tmp;
     return non_zero;
 }
+
+int S05_calc_p_complex(double * S  , double * M  , double * P  , 
+                       double * S_i, double * M_i, double * P_i, int n, double eps){
+    
+    double * S_eval;
+    S_eval = new double[n];
+    lapack_herm_diag(S, S_i, S_eval, n);
+
+    double * tmp;
+    tmp = new double[n*n*2];
+    double * tmp_i = tmp+n*n;
+    // double * SS = new double[n*n*2];
+    // double * SS_i = SS+n*n;
+    
+    
+    
+    set_zero_matr(M  ,n*n);
+    set_zero_matr(M_i,n*n);
+    set_zero_matr(P  ,n*n);
+    set_zero_matr(P_i,n*n);
+    // set_zero_matr(SS  ,n*n);
+    // set_zero_matr(SS_i,n*n);
+    
+    int non_zero=0;
+    for(int i = 0;i<n;i++) {
+        if(S_eval[i]>eps){
+            // SS[i*(n+1)]=S_eval[i];
+            P[i*(n+1)]=sqrt(S_eval[i]);
+            M[i*(n+1)]=1.0/P[i*(n+1)];
+            non_zero++;
+        }
+    }
+    // NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasNoTrans,-1.0,n,n,n,1.0,SS,SS_i,n,S  ,S_i  ,n,0.0,tmp,tmp_i,n); // P*S^-1
+    // NOPT_complex_dgemm(CblasRowMajor,  CblasTrans,1.0,CblasNoTrans, 1.0,n,n,n,1.0,S,S_i,n,tmp,tmp_i,n,0.0,SS  ,SS_i  ,n); // S*P*S^-1
+    // printf("S_r\n");
+    // PrintMatr(SS,n,n,1);
+    // printf("S_i\n");
+    // PrintMatr(SS_i,n,n,1);
+    
+    
+    
+    
+    NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasNoTrans,-1.0,n,n,n,1.0,P,P_i,n,S  ,S_i  ,n,0.0,tmp,tmp_i,n); // P*S^-1
+    NOPT_complex_dgemm(CblasRowMajor,  CblasTrans,1.0,CblasNoTrans, 1.0,n,n,n,1.0,S,S_i,n,tmp,tmp_i,n,0.0,P  ,P_i  ,n); // S*P*S^-1
+    NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasNoTrans,-1.0,n,n,n,1.0,M,M_i,n,S  ,S_i  ,n,0.0,tmp,tmp_i,n); // M*S^-1
+    NOPT_complex_dgemm(CblasRowMajor,  CblasTrans,1.0,CblasNoTrans, 1.0,n,n,n,1.0,S,S_i,n,tmp,tmp_i,n,0.0,M  ,M_i  ,n); // S*M*S^-1
+    
+    
+    delete[] S_eval;
+    delete []tmp;
+    return non_zero;
+}
+
 
 
 int lapack_svd(double * mat, double * L, double * R, double * svd, int n){
@@ -1365,11 +1444,6 @@ int HC_SCE(double * H, double * S, double * M, double * P, double * ev, int n){
     
     S05_calc(S,M,P,n);
     
-//     printf("M:\n");
-//     PrintMatr(M,n,n,0);
-//     printf("P:\n");
-//     PrintMatr(P,n,n,2);
-    
     double * Int_BUF = new double[n*n];
     
     cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,
@@ -1385,20 +1459,11 @@ int HC_SCE(double * H, double * S, double * M, double * P, double * ev, int n){
         
     lapack_diag(S,ev,n);
 
-//     printf("S:\n");
-//     PrintMatr(S,n,n,2);
-// 
-//     printf("eps:\n");
-//     PrintMatr(ev,n,1,2);
-
     cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
                         n,n,n,1.0,
                         S,n,
                         S,n,0.0,
                         Int_BUF,n);
-    
-//     printf("E:\n");
-//     PrintMatr(Int_BUF,n,n,2);
     
     cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,
                         n,n,n,1.0,
@@ -1413,26 +1478,6 @@ int HC_SCE(double * H, double * S, double * M, double * P, double * ev, int n){
                         M,n,0.0,
                         Int_BUF,n);
     memcpy(M,Int_BUF,n*n*sizeof(double));
-
-//     printf("S2:\n");
-//     PrintMatr(M,n,n,2);
-//     printf("S3:\n");
-//     PrintMatr(P,n,n,2);
-    
-    
-//     printf("eps:\n");
-//     PrintMatr(ev,n,1,2);
-
-//     cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
-//                         n,n,n,1.0,
-//                         M,n,
-//                         P,n,0.0,
-//                         Int_BUF,n);
-    
-    
-//     inv_matr_constr(Int_BUF,n);
-//     printf("D:\n");
-//     PrintMatr(Int_BUF,n,n,2);
     
    delete[] Int_BUF;
     
@@ -1489,39 +1534,6 @@ int HC_SCE_test(double * H, double * S, double * C, double * B, double * ev, int
 
 
 
-// int HC_SCE_test(double * H, double * S, double * C, double * B, double * ev, int n){
-//     
-// //        in         out
-// //     H  matrix    ort_matrix
-// //     S  overlap   trash
-// //     C  no        trash
-// //     B  no        trash
-// //     ev no        trash
-// //     
-//     
-// //     printf("C\n");
-// //     PrintMatr(C,n,n,1);
-//     
-//     S05_calc(S,B,C,n);
-//     
-//     cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,
-//                         n,n,n,1.0,
-//                         H,n,
-//                         B,n,0.0,
-//                         C,n);
-//     cblas_dgemm(CblasRowMajor,CblasTrans/*NoTrans*/,CblasNoTrans,//check it!!!!
-//                         n,n,n,1.0,
-//                         B,n,
-//                         C,n,0.0,
-//                         H,n);
-//     
-// //     printf("H_tr:\n");
-// //     PrintMatr(H,n,n,1);
-//     
-//     
-//     return 1;
-//     
-// }
 
 
 int HPC_SPCE(double * H, double * S, double * P, double * C, double * B, double * ev, int n){
@@ -1652,20 +1664,11 @@ int HC_SCE_p(double * H, double * S, double * M, double * P, double * ev, int n,
         
     lapack_diag(S,ev,n);
 
-//     printf("S:\n");
-//     PrintMatr(S,n,n,2);
-// 
-//     printf("eps:\n");
-//     PrintMatr(ev,n,1,2);
-
-    cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
-                        n,n,n,1.0,
-                        S,n,
-                        S,n,0.0,
-                        Int_BUF,n);
-    
-//     printf("E:\n");
-//     PrintMatr(Int_BUF,n,n,2);
+    // cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
+    //                     n,n,n,1.0,
+    //                     S,n,
+    //                     S,n,0.0,
+    //                     Int_BUF,n);
     
     cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,
                         n,n,n,1.0,
@@ -1681,31 +1684,115 @@ int HC_SCE_p(double * H, double * S, double * M, double * P, double * ev, int n,
                         Int_BUF,n);
     memcpy(M,Int_BUF,n*n*sizeof(double));
 
-//     printf("S2:\n");
-//     PrintMatr(M,n,n,2);
-//     printf("S3:\n");
-//     PrintMatr(P,n,n,2);
-    
-    
-//     printf("eps:\n");
-//     PrintMatr(ev,n,1,2);
-
-//     cblas_dgemm(CblasRowMajor,CblasNoTrans,CblasTrans,
-//                         n,n,n,1.0,
-//                         M,n,
-//                         P,n,0.0,
-//                         Int_BUF,n);
-    
-    
-//     inv_matr_constr(Int_BUF,n);
-//     printf("D:\n");
-//     PrintMatr(Int_BUF,n,n,2);
-    
     delete[] Int_BUF;
     
     return 1;
     
 }
+
+int HC_SCE_p_complex(double * H  , double * S  , double * M  , double * P  , 
+                     double * H_i, double * S_i, double * M_i, double * P_i,
+                     double * ev, int n, double eps){
+    
+//        in         out
+//     H  matrix    not changed
+//     S  overlap   orthonormal e_vec (C), vectors are rows - C*C^(T) = E
+//     M  no        e_vec  - C*S^(-0,5), vectors are rows - P*S*P^(T) = E
+//     P  no        inverse e_vec P=(M^(-1))^(T) =C*S^(+0,5)
+//     ev no        e_val
+//     
+    // printf("H_r\n");
+    // PrintMatr10(H,n,n,1);
+    // printf("H_i\n");
+    // PrintMatr(H_i,n,n,1);
+    // printf("S_r\n");
+    // PrintMatr(S,n,n,1);
+    // printf("S_i\n");
+    // PrintMatr(S_i,n,n,1);
+    
+    S05_calc_p_complex(S  ,M  ,P  ,
+                       S_i,M_i,P_i,n,eps);
+    
+    double * Int_BUF_r = new double[n*n];
+    double * Int_BUF_i = new double[n*n];
+    
+    NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasNoTrans,1.0,
+                        n,n,n,1.0,
+                        H,H_i,n,
+                        M,M_i,n,0.0,
+                        Int_BUF_r,Int_BUF_i,n);
+    NOPT_complex_dgemm(CblasRowMajor,CblasTrans,-1.0,CblasNoTrans,1.0,
+                        n,n,n,1.0,
+                        M,M_i,n,
+                        Int_BUF_r,Int_BUF_i,n,0.0,
+                        S,S_i,n);
+
+    // memcpy(H  ,S  ,n*n*sizeof(double));
+    // memcpy(H_i,S_i,n*n*sizeof(double));
+    
+    lapack_herm_diag(S, S_i, ev, n);
+   
+    // eig_check, uncomment to check that eigen problem is solved correctly
+//     NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasTrans,1.0,
+//                         n,n,n,1.0,
+//                         H,H_i,n,
+//                         S,S_i,n,0.0,
+//                         Int_BUF_r,Int_BUF_i,n);
+//     
+//     memcpy(H  ,Int_BUF_r,n*n*sizeof(double));
+//     memcpy(H_i,Int_BUF_i,n*n*sizeof(double));
+//     
+//     NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,-1.0,CblasNoTrans,1.0,
+//                         n,n,n,1.0,
+//                         S,S_i,n,
+//                         H,H_i,n,0.0,
+//                         Int_BUF_r,Int_BUF_i,n);
+//     
+//     
+//     printf("eig_check real\n");
+//     PrintMatr(Int_BUF_r,n,n,1);
+//     printf("eig_check imag\n");
+//     PrintMatr(Int_BUF_i,n,n,1);
+//     
+   
+    NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasNoTrans,-1.0,
+                        n,n,n,1.0,
+                        S,S_i,n,
+                        P,P_i,n,0.0,
+                        Int_BUF_r,Int_BUF_i,n);
+    
+    memcpy(P  ,Int_BUF_r,n*n*sizeof(double));
+    memcpy(P_i,Int_BUF_i,n*n*sizeof(double));
+    
+    NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,1.0,CblasNoTrans,-1.0,
+                        n,n,n,1.0,
+                        S,S_i,n,
+                        M,M_i,n,0.0,
+                        Int_BUF_r,Int_BUF_i,n);
+    
+    memcpy(M  ,Int_BUF_r,n*n*sizeof(double));
+    memcpy(M_i,Int_BUF_i,n*n*sizeof(double));
+
+    //P must be checked!!!!!!!
+//     NOPT_complex_dgemm(CblasRowMajor,CblasNoTrans,-1.0,CblasTrans,1.0,
+//                         n,n,n,1.0,
+//                         S,S_i,n,
+//                         S,S_i,n,0.0,
+//                         Int_BUF_r,Int_BUF_i,n);
+//     
+//     
+//     printf("S_check real\n");
+//     PrintMatr(Int_BUF_r,n,n,1);
+//     printf("S_check imag\n");
+//     PrintMatr(Int_BUF_i,n,n,1);
+    
+
+    
+    
+    return 1;
+    
+}
+
 
 int HC_SCE_low(double * H, double * S, double * M, double * P, double * ev, int n, double eps){
     

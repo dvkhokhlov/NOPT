@@ -41,12 +41,16 @@ int lapack_herm_diag(double* Mr, double* Mi, double * eval, int n){
     
     NOPT_complex * M;
     M = (NOPT_complex *) malloc ( n*n * sizeof ( NOPT_complex));
-
+    
+    // lapack uses ColumnMajor, while NOPT uses RowMaojor
+    // this results in an additional transposition
+    // thus a complex conjugation is needed (!!)
+    // H^*^T = H
 #ifdef _OPENBLAS
-    for(int i=0;i<n*n;i++)M[i]=Mr[i]+Mi[i]*I;
+    for(int i=0;i<n*n;i++)M[i]=Mr[i]-Mi[i]*I;//congugation is made here
 #endif
 #ifdef _MKL
-    for(int i=0;i<n*n;i++){M[i].real=Mr[i];M[i].imag=Mi[i];}
+    for(int i=0;i<n*n;i++){M[i].real=Mr[i];M[i].imag=-Mi[i];}//congugation is made here
 #endif
     
     
