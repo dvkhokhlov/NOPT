@@ -1140,6 +1140,7 @@ int aldet_rel_data::gen_ext_ind_PT(){
                 t_sign=-t_sign;
             }
         }
+        t_sign=1.0;
         for(int t=0  ;t<n_act;t++){
             if(bit[t+n_act]!=0){
                 bit[t+n_act]=0;
