@@ -858,6 +858,29 @@ int kw_to_i_v(std::vector<int>* c, char * inp, vector<const char *> keywords, in
     return 1;
 }
 
+int kw_to_i_list(std::vector<int>* c, char * inp, vector<const char *> keywords){
+    
+    char* f;
+    char* s;
+    char* s_end;
+    c->resize(0);
+    f = key_word_find(inp,keywords);
+    if(f!=NULL){
+        if(strstr(f,"=")==NULL)failed_find_symbol(inp,keywords,'=');
+        s=strstr(f,"=")+1;
+        while(true){
+            while(s[0]==' '||s[0]==',')s++;
+            int v=strtol(s,&s_end,10);
+            if(s_end==s)break;
+            c->push_back(v);
+            s=s_end;
+        }
+        if(c->size()==0)c->push_back(0);// as kw_to_i reads a value that is not a number
+    }
+    
+    return 1;
+}
+
 int kw_to_d_v(std::vector<double>* c, char * inp, vector<const char *> keywords, int n){
     
     c->resize(n);

@@ -241,6 +241,9 @@ int kw_to_s_v(std::vector<char*>* name, char * inp, vector<const char *> keyword
 
 int kw_to_i_v(std::vector<int>*      c, char * inp, vector<const char *> keywords, int n);
 
+// Integers standing right after "=", separated by spaces or commas; the first other character ends the list.
+int kw_to_i_list(std::vector<int>*   c, char * inp, vector<const char *> keywords);
+
 int kw_to_d_v(std::vector<double>*      c, char * inp, vector<const char *> keywords, int n);
 
 int kw_count(char * inp, vector<const char *> keywords, char end);

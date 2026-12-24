@@ -151,6 +151,13 @@ class avas_par
 
 };
 
+// States of one spin in a state-averaged run.
+struct spin_block
+{
+    int mult;
+    int n_s;
+};
+
 class cas_par
 {
     public:
@@ -179,6 +186,9 @@ class cas_par
         //states
         int n_s;
         
+        std::vector<int> n_s_list;           // n_s as read: one number per mult of $ACT_SPACE
+        std::vector<spin_block> spin_blocks; // states are stored block after block; empty = one mult
+        
         std::vector<double> w_state;
         int w_state_type;// 0 - read, 1 - all eq to 1, 2 - separated by symmetry ir.rep.
         std::vector<std::vector<double>> w_state_by_rep;
@@ -203,6 +213,7 @@ class cas_par
         int read_line(char * inp); 
         int w_linear_read_line(char * line);
         int w_state_by_rep_read(char * inp);
+        int set_spin_blocks(const std::vector<int> & mult, int n_a, int n_b, int n_o);
         int write_info(int n_a, int n_b, int n_o, int n_c, int mult);
         ~cas_par();
     

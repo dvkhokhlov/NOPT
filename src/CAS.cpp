@@ -161,6 +161,10 @@ int CAS_engine::init(cas_par * cas, molecule * ext_M){
         fprintf(out_stream,"ERROR: n_CI=%d is not supported by the casci_solver\n",n_CI);
         exit(0);
     }
+    if(cas->spin_blocks.size()){
+        fprintf(out_stream,"ERROR: averaging over several mult is not supported by the CI solvers yet\n");
+        exit(EXIT_FAILURE);
+    }
     ci_solver=cas->ci_solver;
     if      (cas->ci_solver==CISOLVER_ALDET){
         CI_owner = std::make_unique<aldet_casci_wrap>(M->CI+0, &dav, n_s);
