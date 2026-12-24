@@ -74,8 +74,7 @@ Default shown in parentheses.
 
 Bad values exit before any work: `s <= 0`, unknown `ccvv_source` or `relax` value,
 `root < 0`, `sa` outside `{0,1}`, and `sa=1` together with an explicit `root`. A `root` that is not
-below the total number of states, and a zero total reference weight under `sa=1`, stop the run
-after the CAS-SCF. During the run, the semicanonical
+below the total number of states stops the run after the CAS-SCF. During the run, the semicanonical
 block-diagonalization of the Fock matrix is verified and aborts if the residual
 off-diagonal exceeds `1e-8`.
 

@@ -54,7 +54,7 @@ These are the three lowest singlets and the two lowest triplets. With `mult=0` t
 each spin are in the average; here the input does. Both CI solvers accept the lists; for `cisolver=dmrg` see also
 `examples/dmrg/DMRG_README.md`.
 
-- **Lists.** The numbers are separated by spaces or commas. Any other character ends the list, such as a `;` or the next
+- **Lists.** The numbers are separated by spaces, tabs or commas. Anything else ends the list, such as a `;` or the next
   keyword.
 - **Active space.** All states have the same Ms = (n_alp - n_bet)/2, so |Ms| must not be larger than the smallest S of
   the list: n_alp = n_bet for singlets and triplets, n_alp = n_bet + 1 for doublets and quartets.
@@ -65,6 +65,9 @@ each spin are in the average; here the input does. Both CI solvers accept the li
   all states, and there is no factor 2S+1: a triplet state with weight 1 counts as much as a singlet state with weight 1.
   A weight can be 0; the state is then computed but not in the average. Weights left out at the end are 0.
   `w_state=all_1` sets all weights equal. Without `w_state` the determinant CI puts all weight on state 0.
+- **Missed states.** The determinant CI runs one Davidson per spin, each for a few roots only, and as in a run with one
+  `mult` it can miss a state and give the next one. If in doubt, raise `n_bf` in `$dav` (default 300) or ask for one more
+  state of that spin with weight 0.
 
 ### PT methods
 
