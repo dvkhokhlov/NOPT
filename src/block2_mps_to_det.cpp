@@ -347,8 +347,8 @@ static void report_leading_determinants(std::FILE *out, int state_idx, double E,
 }
 
 // `reported` marks the roots that actually produced an expansion; a root whose read-out was declined
-// has no weight to quote and must not be read as one that captured nothing.
-static void report_determinant_weights(std::FILE *out, const std::vector<double> &weights,
+// has no weight to quote and must not be read as one that captured nothing. first: number of root 0.
+static void report_determinant_weights(std::FILE *out, int first, const std::vector<double> &weights,
                                        const std::vector<char> &reported) {
     std::fprintf(out, "\nDMRG determinant extraction weights:\n");
     std::fprintf(out, "____________________________\n");
@@ -356,9 +356,9 @@ static void report_determinant_weights(std::FILE *out, const std::vector<double>
     std::fprintf(out, "______|______________|\n");
     for (int st = 0; st < (int)weights.size(); st++)
         if (reported[st])
-            std::fprintf(out, "%5d | %.6f     |\n", st, weights[st]);
+            std::fprintf(out, "%5d | %.6f     |\n", first + st, weights[st]);
         else
-            std::fprintf(out, "%5d | n/a          |\n", st);
+            std::fprintf(out, "%5d | n/a          |\n", first + st);
     std::fprintf(out, "______|______________|\n");
 
     // The printed configurations are a qualitative picture, not a quantitative norm; say so when the
@@ -423,7 +423,8 @@ void block2_casci_wrap::print_states(int, int, int print) {
         // would hand out coefficients and orbitals that refer to different bases. Report nothing for this
         // root rather than something incompatible with the orbital file shipped alongside it.
         if (rbc.has_rotation && !rotate_multimps_to_canonical(e, imps, rbc.residual.data(), rot_m, rot_steps)) {
-            fprintf(out_stream, "State %d  E  = % 18.10f S^2 = %.2f:\n", st, e.E_states[st], S2);
+            fprintf(out_stream, "State %d  E  = % 18.10f S^2 = %.2f:\n", e.first_state + st,
+                    e.E_states[st], S2);
             fprintf(out_stream, "  (no determinant read-out: the solve -> canonical rotation generator is "
                                 "not real, so this root cannot be expressed in the orbital basis the CAS\n"
                                 "   orbitals are written in)\n");
@@ -450,14 +451,14 @@ void block2_casci_wrap::print_states(int, int, int print) {
                                            rbc.canon_of_lattice, rbc.lattice_sign, cg, sztag);
 
         det_weights[st] = canonical.weight;
-        report_leading_determinants(out_stream, st, e.E_states[st], S2, canonical.determinants,
-                                    print_number);
+        report_leading_determinants(out_stream, e.first_state + st, e.E_states[st], S2,
+                                    canonical.determinants, print_number);
 
         remove_tag_files(xtag);
         remove_tag_files(stag);
         if (!ctag.empty()) remove_tag_files(ctag);
     }
-    report_determinant_weights(out_stream, det_weights, det_reported);
+    report_determinant_weights(out_stream, e.first_state, det_weights, det_reported);
     assert_stack_clean("leading-config read");
 }
 void block2_casci_wrap::write_civec(int, char *) { /* MPS write-out deferred */ }

@@ -105,6 +105,10 @@ struct dmrgci_engine {
     int snap_set = -1;
     bool dressed_mpo = false;
 
+    const int first_state;            // number of root 0 in the state list of the run
+    const std::string log_label;      // spin part of the sweep-log names; empty when the run has one mult
+    std::string log_last;             // sweep log of the last solve; the density sweeps append to it
+
     const int engine_id = next_dmrg_engine_id(); // MPS tag namespace of this engine
     int solve_count = 0;                        // macro-iteration index -> unique MPS tag
     int last_n_sweeps = 0;                      // sweeps actually run in the last solve
@@ -130,10 +134,10 @@ struct dmrgci_engine {
     bool last_converged = false;                // max-over-roots |dE| below the stop tolerance
 
     dmrgci_engine(int n_act_, int n_elec_, int twos_, int twosz_, int mult_, int n_s_,
-                  int print_number_, const dmrg_par &c)
+                  int print_number_, const dmrg_par &c, int first_state_, const std::string &log_label_)
         : cfg(c), n_act(n_act_), n_elec(n_elec_), twos(twos_), twosz(twosz_), mult(mult_),
           n_s(n_s_), print_number(print_number_), target(n_elec_, twos_, 0), orbsym(n_act_, 0),
-          E_states(n_s_, 0.0) {}
+          E_states(n_s_, 0.0), first_state(first_state_), log_label(log_label_) {}
 };
 
 // -------------------------- shared block2-backend helpers ----------------------------------

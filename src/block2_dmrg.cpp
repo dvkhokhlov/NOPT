@@ -339,7 +339,7 @@ std::shared_ptr<MPS<SU2, double>> nopt_block2::extract_root_single(dmrgci_engine
 void nopt_block2::ensure_2rdm(dmrgci_engine &e) {
     if (e.d2_valid)
         return;
-    dmrg_log_guard log(false);
+    dmrg_log_guard log(false, e.log_label, e.log_last);
     host_threads_guard htg;
     const int n = e.n_act;
     const size_t blk = (size_t)n * n * n * n;
@@ -452,7 +452,7 @@ void nopt_block2::ensure_2rdm(dmrgci_engine &e) {
 static void ensure_dm_full(dmrgci_engine &e) {
     if (e.dmfull_valid)
         return;
-    dmrg_log_guard log(false);
+    dmrg_log_guard log(false, e.log_label, e.log_last);
     host_threads_guard htg;
     const int n = e.n_act;
     const size_t blk = (size_t)n * n;
@@ -591,7 +591,9 @@ static bool rotate_retained_mps(dmrgci_engine &e) {
     // Unitary propagation should preserve per-root norms. Negated rather than `> 1e-3` so a non-finite
     // norm falls back too: every comparison with NaN is false, so `fabs(NaN) > 1e-3` would accept it.
     if (!(std::fabs(res.norm2 - 1.0) <= 1e-3)) {
-        fprintf(out_stream, "  warm-start: rotation norm^2=%.6f drifted -> cold fallback\n", res.norm2);
+        const std::string spin = e.log_label.empty() ? "" : " mult=" + std::to_string(e.mult) + ",";
+        fprintf(out_stream, "  warm-start:%s rotation norm^2=%.6f drifted -> cold fallback\n",
+                spin.c_str(), res.norm2);
         return false;
     }
     return true; // rotated MPS in place; benign success is silent (keeps the CASSCF table clean)
@@ -902,7 +904,7 @@ static bool empty_envelope(const MPSInfo<SU2> &info) {
 
 int block2_casci_wrap::solve(int, int, bool use_prev_guess) {
     dmrgci_engine &e = *impl_;
-    dmrg_log_guard log(true); // block2's sweep output for this solve only
+    dmrg_log_guard log(true, e.log_label, e.log_last); // block2's sweep output for this solve only
     host_threads_guard htg;
     assert_stack_clean("solve entry"); // block2 LIFO stacks must be empty between macro-iterations
     e.d2_valid = false; // new wavefunction -> any cached 2-RDM is stale
@@ -1175,7 +1177,7 @@ void block2_casci_wrap::calc_DMB(double *, int, int) {
 std::shared_ptr<MPS<SU2, double>>
 nopt_block2::compress_single_mps(dmrgci_engine &e, const std::shared_ptr<MPS<SU2, double>> &ket,
                     int target_m, const std::string &ctag) {
-    dmrg_log_guard log(false); // the fit sweeps go to the solve's log
+    dmrg_log_guard log(false, e.log_label, e.log_last); // the fit sweeps go to the solve's log
     std::shared_ptr<MPO<SU2, double>> impo = std::make_shared<IdentityMPO<SU2, double>>(e.hamil);
     impo = std::make_shared<SimplifiedMPO<SU2, double>>(impo, std::make_shared<Rule<SU2, double>>());
 

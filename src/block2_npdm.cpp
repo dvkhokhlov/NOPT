@@ -229,7 +229,7 @@ std::shared_ptr<GTensor<double>> nopt_block2::npdm_lattice(dmrgci_engine &e, int
 void block2_casci_wrap::G2_calc_diag(double *G) {
     dmrgci_engine &e = *impl_;
     require_solved(e, "G2_calc_diag");
-    dmrg_log_guard log(false);
+    dmrg_log_guard log(false, e.log_label, e.log_last);
     host_threads_guard htg;
     const int n = e.n_act;
     const size_t blk = (size_t)n * n * n * n;
@@ -283,7 +283,7 @@ void block2_casci_wrap::G3_calc_diag(double *G3, int state) {
                 e.n_s);
         exit(EXIT_FAILURE);
     }
-    dmrg_log_guard log(false);
+    dmrg_log_guard log(false, e.log_label, e.log_last);
     host_threads_guard htg;
     const int n = e.n_act;
     const size_t blk6 = (size_t)n * n * n * n * n * n;

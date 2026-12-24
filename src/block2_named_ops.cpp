@@ -136,7 +136,7 @@ int block2_casci_wrap::solve_branch(int kind, int m, int n_sweeps, double dav_to
                             " (got m=%d, n_sweeps=%d)\n", m, n_sweeps);
         exit(EXIT_FAILURE);
     }
-    dmrg_log_guard log(true); // block2's sweep output for this branch only
+    dmrg_log_guard log(true, e.log_label, e.log_last); // block2's sweep output for this branch only
     host_threads_guard htg;
     e.d2_valid = false;     // new wavefunction -> any cached 2-RDM is stale
     e.dmfull_valid = false; // ... and the cached property 1-RDM
