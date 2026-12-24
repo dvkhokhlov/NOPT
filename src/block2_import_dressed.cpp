@@ -281,6 +281,7 @@ void block2_casci_wrap::PT2_import_data(double * ext_T3,
     double const_total = g0 + ext_T0;
     
     import_dressed_operator(g1.data(), g2.data(), g3.data(), const_total);
+    std::vector<double>().swap(g3);   // n_act^6 numbers the finished operator does not need
     
     
     return;
