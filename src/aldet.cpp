@@ -130,10 +130,10 @@ aldet_data::aldet_data(){
     
     NaM = 0;
     NbM = 0;    
-    faM             = NULL;
-    fbM             = NULL;
-    vec_aM          = NULL;
-    vec_bM          = NULL;
+    a_dn            = NULL;
+    aM_up           = NULL;
+    b_up            = NULL;
+    bM_dn           = NULL;
     coef_spin_proj  = NULL;
     coef_spin_projM = NULL;
         
@@ -250,11 +250,19 @@ int aldet_data::get_dim_meta(int ext_n_act, int ext_na, int ext_nb, int ext_n_se
     if(na!=0    ) NaM = (int) std::lround(tgammal(n_act+1) / tgammal(na  ) / tgammal(n_act-na+2));
     if(nb!=n_act) NbM = (int) std::lround(tgammal(n_act+1) / tgammal(nb+2) / tgammal(n_act-nb  ));    
     
-    // the projection buffers are allocated on first use for the current dimensions
+    // the projection buffers are allocated on first use for the current dimensions, the tables in get_dim
     if(coef_spin_proj  != NULL) delete[] coef_spin_proj ;
     if(coef_spin_projM != NULL) delete[] coef_spin_projM;
+    if(a_dn            != NULL) delete[] a_dn           ;
+    if(aM_up           != NULL) delete[] aM_up          ;
+    if(b_up            != NULL) delete[] b_up           ;
+    if(bM_dn           != NULL) delete[] bM_dn          ;
     coef_spin_proj  = NULL;
     coef_spin_projM = NULL;
+    a_dn            = NULL;
+    aM_up           = NULL;
+    b_up            = NULL;
+    bM_dn           = NULL;
     
     if(print_number>Nd)
         print_number=Nd;
@@ -278,7 +286,7 @@ int aldet_data::get_dim_meta(int ext_n_act, int ext_na, int ext_nb, int ext_n_se
         const int two_ms = abs(na - nb), two_smax = min(na + nb, 2 * n_act - na - nb);
         for(int ts = two_ms; ts <= two_smax; ts += 2){
             if(ts == mult - 1) continue;
-            // if(parity && ((ts - mult + 1) / 2) % 2) continue;
+            if(na == nb && ((ts - mult + 1) / 2) % 2) continue; // removed by spin_parity_project
             remove_spin.push_back(ts / 2.0 * (ts / 2.0 + 1));
         }
     }
@@ -335,16 +343,48 @@ int aldet_data::get_dim(int ext_n_act, int ext_na, int ext_nb, int ext_n_sets, i
     buf = new int [max(na+1,nb+1) + 1];//more space for +a-b and -a+b ????
     buf[0]=0;
     
-    if(na)faM = new int [(na-1) * n_act];
-    fbM = new int [(nb+1) * n_act];
-    vec_aM = new int [NaM*(na+0)];
-    vec_bM = new int [NbM*(nb+2)];
-    
-    if(na)get_factorials(na-1, n_act, faM);
-    get_factorials(nb+1, n_act, fbM);
-    if(na)get_vec(na-1, n_act, NaM, vec_aM);
-    get_vec(nb+1, n_act, NbM, vec_bM);
-
+    // string tables of S-: a_dn/b_up - number of the string with orbital t removed/added,
+    // aM_up/bM_dn - the way back; -1 where the string does not exist
+    if(na!=0)if(nb!=n_act){
+        int * faM = new int [(na-1) * n_act];
+        int * fbM = new int [(nb+1) * n_act];
+        get_factorials(na-1, n_act, faM);
+        get_factorials(nb+1, n_act, fbM);
+        
+        a_dn  = new int [Na *n_act];
+        aM_up = new int [NaM*n_act];
+        b_up  = new int [Nb *n_act];
+        bM_dn = new int [NbM*n_act];
+        for(ci_int i=0;i<Na *n_act;i++)a_dn [i]=-1;
+        for(ci_int i=0;i<NaM*n_act;i++)aM_up[i]=-1;
+        for(ci_int i=0;i<Nb *n_act;i++)b_up [i]=-1;
+        for(ci_int i=0;i<NbM*n_act;i++)bM_dn[i]=-1;
+        
+        for(int i_CI = 0; i_CI<Na; i_CI++){
+            memset(bit_a,0,n_act*sizeof(int));
+            for (int k=1; k<na+1; k++) bit_a[vec_a[i_CI*(na+1)+k]-1] = 1;
+            for(int t=0;t<n_act;t++)if(bit_a[t]!=0){
+                bit_a[t]=0;
+                auto i_CIext = get_ind_from_ON(bit_a, n_act, na-1, faM, buf);
+                bit_a[t]=1;
+                a_dn [i_CI   *n_act+t]=i_CIext;
+                aM_up[i_CIext*n_act+t]=i_CI   ;
+            }
+        }
+        for(int j_CI = 0; j_CI<Nb; j_CI++){
+            memset(bit_b,0,n_act*sizeof(int));
+            for (int k=1; k<nb+1; k++) bit_b[vec_b[j_CI*(nb+1)+k]-1] = 1;
+            for(int t=0;t<n_act;t++)if(bit_b[t]==0){
+                bit_b[t]=1;
+                auto j_CIext = get_ind_from_ON(bit_b, n_act, nb+1, fbM, buf);
+                bit_b[t]=0;
+                b_up [j_CI   *n_act+t]=j_CIext;
+                bM_dn[j_CIext*n_act+t]=j_CI   ;
+            }
+        }
+        delete[] faM;
+        delete[] fbM;
+    }
     
     const int Na_zv = (int) std::lround(tgammal(n_act) / tgammal(na) / tgammal(n_act-na+1));
     const int Nb_zv = (int) std::lround(tgammal(n_act) / tgammal(nb) / tgammal(n_act-nb+1));
@@ -3729,30 +3769,24 @@ int aldet_data::SM_mult(double * O,const double * C,int n_s, int ld){
 
     set_zero_matr(O, NaM*NbM*n_s);
     
-    if(na)
-    for(int i_CI = 0; i_CI<Na; i_CI++)
-    for(int j_CI = 0; j_CI<Nb; j_CI++){
-        
-        memset(bit_a,0,n_act*sizeof(int));
-        memset(bit_b,0,n_act*sizeof(int));
-        for (int k=1; k<na+1; k++) bit_a[vec_a[i_CI*(na+1)+k]-1] = 1;
-        for (int k=1; k<nb+1; k++) bit_b[vec_b[j_CI*(nb+1)+k]-1] = 1;
-        
-        for(int t=0  ;t<n_act;t++)if(bit_a[t]!=0)if(bit_b[t]==0){
-            bit_a[t]=0;
-            bit_b[t]=1;
-            auto i_CIext = get_ind_from_ON(bit_a, n_act, na-1, faM, buf);
-            auto j_CIext = get_ind_from_ON(bit_b, n_act, nb+1, fbM, buf);
+    if(na==0    )return 0;
+    if(nb==n_act)return 0;
+    
+#pragma omp parallel for schedule(dynamic, 16)
+    for(ci_int i_CIext = 0; i_CIext<NaM; i_CIext++)
+    for(int t=0  ;t<n_act;t++){
+        const ci_int i_CI = aM_up[i_CIext*n_act+t];
+        if(i_CI<0)continue;
+        const double sign_a = a_spin_sign[i_CI*n_act+t];
+        for(ci_int j_CIext = 0; j_CIext<NbM; j_CIext++){
+            const ci_int j_CI = bM_dn[j_CIext*n_act+t];
+            if(j_CI<0)continue;
+            const double sign = sign_a*b_spin_sign[j_CI*n_act+t];
+            double       * o = O+(i_CIext*NbM+j_CIext)*n_s;
+            const double * c = C+(i_CI   *Nb +j_CI   )*ld ;
             for(int i_s=0;i_s<n_s;i_s++)
-                O[(i_CIext*NbM+j_CIext)*n_s+i_s]+= C[(i_CI*Nb+j_CI)*ld+i_s]*
-                                                       a_spin_sign[i_CI*n_act+t]*
-                                                       b_spin_sign[j_CI*n_act+t];
-            
-            bit_a[t]=1;
-            bit_b[t]=0;
-            
+                o[i_s]+=sign*c[i_s];
         }
-            
     }
     
     return 0;
@@ -3762,30 +3796,24 @@ int aldet_data::SP_mult(double * O, const double * C,int n_s, int ld){
 
     set_zero_matr(O, Nd*n_s);
     
-    if(na)
-    for(int i_CI = 0; i_CI<NaM; i_CI++)
-    for(int j_CI = 0; j_CI<NbM; j_CI++){
-        
-        memset(bit_a,0,n_act*sizeof(int));
-        memset(bit_b,0,n_act*sizeof(int));
-        for (int k=1; k<na+0; k++) bit_a[vec_aM[i_CI*(na+0)+k]-1] = 1;
-        for (int k=1; k<nb+2; k++) bit_b[vec_bM[j_CI*(nb+2)+k]-1] = 1;
-        
-        for(int t=0  ;t<n_act;t++)if(bit_a[t]==0)if(bit_b[t]!=0){
-            bit_a[t]=1;
-            bit_b[t]=0;
-            auto i_CIext = get_ind_from_ON(bit_a, n_act, na, fa, buf);
-            auto j_CIext = get_ind_from_ON(bit_b, n_act, nb, fb, buf);
+    if(na==0    )return 0;
+    if(nb==n_act)return 0;
+    
+#pragma omp parallel for schedule(dynamic, 16)
+    for(ci_int i_CI = 0; i_CI<Na; i_CI++)
+    for(int t=0  ;t<n_act;t++){
+        const ci_int i_CIext = a_dn[i_CI*n_act+t];
+        if(i_CIext<0)continue;
+        const double sign_a = a_spin_sign[i_CI*n_act+t];
+        for(ci_int j_CI = 0; j_CI<Nb; j_CI++){
+            const ci_int j_CIext = b_up[j_CI*n_act+t];
+            if(j_CIext<0)continue;
+            const double sign = sign_a*b_spin_sign[j_CI*n_act+t];
+            double       * o = O+(i_CI   *Nb +j_CI   )*n_s;
+            const double * c = C+(i_CIext*NbM+j_CIext)*ld ;
             for(int i_s=0;i_s<n_s;i_s++)
-                O[(i_CIext*Nb+j_CIext)*n_s+i_s]+= C[(i_CI*NbM+j_CI)*ld+i_s]*
-                                                       a_spin_sign[i_CIext*n_act+t]*
-                                                       b_spin_sign[j_CIext*n_act+t];
-            
-            bit_a[t]=0;
-            bit_b[t]=1;
-            
+                o[i_s]+=sign*c[i_s];
         }
-            
     }
     
     return 0;
@@ -3793,11 +3821,8 @@ int aldet_data::SP_mult(double * O, const double * C,int n_s, int ld){
 
 
 
-// out = S^2 in for k columns; in has row stride ld, out is dense (row stride k)
+// out = S^2 in for k<=KC columns; in has row stride ld, out is dense (row stride k)
 int aldet_data::S2_mult(double * out, const double * in, int k, int ld){
-    
-    if(na==0    )return 0;
-    if(nb==n_act)return 0;
     
     if(coef_spin_projM==NULL) coef_spin_projM = new_double_w_check(1LL*KC*NaM*NbM,"spin projection (S- space)");
     
@@ -3822,8 +3847,9 @@ int aldet_data::S2_mult(double * out, const double * in, int k, int ld){
 int aldet_data::spin_project(double * c, int ncol, int ld){
     
     
+    if(mult==0) return 0;
+    if(na == nb) spin_parity_project(c, Na, ncol, ld, sym_ab);
     if(remove_spin.empty()) return 0;
-    if(na == nb && Na == Nb) spin_parity_project(c, Na, ncol, ld, sym_ab);
     
     double S = (mult-1.0) / 2.0; 
     double ss = S * (S + 1.0);
@@ -4431,10 +4457,10 @@ aldet_data::~aldet_data(){
     if(bit_b != NULL)delete[] bit_b;
     if(buf   != NULL)delete[] buf;//more space for +a-b and -a+b ????
     
-    if(faM             != NULL) delete[] faM            ;
-    if(fbM             != NULL) delete[] fbM            ;
-    if(vec_aM          != NULL) delete[] vec_aM         ;
-    if(vec_bM          != NULL) delete[] vec_bM         ;
+    if(a_dn            != NULL) delete[] a_dn           ;
+    if(aM_up           != NULL) delete[] aM_up          ;
+    if(b_up            != NULL) delete[] b_up           ;
+    if(bM_dn           != NULL) delete[] bM_dn          ;
     if(coef_spin_proj  != NULL) delete[] coef_spin_proj ;
     if(coef_spin_projM != NULL) delete[] coef_spin_projM;
                                    

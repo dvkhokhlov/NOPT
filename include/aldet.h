@@ -63,10 +63,10 @@ class aldet_data
         // for S- operator
         ci_int NaM;
         ci_int NbM;    
-        int * faM;
-        int * fbM;
-        int * vec_aM;
-        int * vec_bM;
+        int * a_dn;
+        int * aM_up;
+        int * b_up;
+        int * bM_dn;
         double * coef_spin_proj;
         double * coef_spin_projM;
         
