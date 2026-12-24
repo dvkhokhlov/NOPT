@@ -323,7 +323,7 @@ class aldet_data
         int calc_spin_matr(double * O, double * C,int n_s, int ld);
         int calc_L2_matr  (double * O, int i_s   ,int n_s, int ld);
         int calc_P_matr  (double * O, int i_s   ,int n_s, int ld);
-        int print_states(int a, int n_s, int print);
+        int print_states(int a, int n_s, int print, int first=0); // first - number printed for state 0
         
         int gen_bf(sparsed_CI_vec * c, int n_s);
         int symmetrization(int i_set);

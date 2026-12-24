@@ -4062,7 +4062,7 @@ int aldet_data::calc_P_matr(double * O, int i_s,int n_s, int ld){
 }
 
 
-int aldet_data::print_states(int i_s, int n_s, int print){
+int aldet_data::print_states(int i_s, int n_s, int print, int first){
     
     double * S2_loc = new double[n_s*n_s];
     double * L2_loc;
@@ -4079,7 +4079,7 @@ int aldet_data::print_states(int i_s, int n_s, int print){
     
     for(int i=0; i<n_s; i++){
         S2[i_s][i]=S2_loc[i*n_s+i];
-        if(print)fprintf(out_stream,"State %d  E  = % 18.10f S^2 = %.2f",i,E_states[i_s][i],S2_loc[i*n_s+i]);
+        if(print)fprintf(out_stream,"State %d  E  = % 18.10f S^2 = %.2f",i+first,E_states[i_s][i],S2_loc[i*n_s+i]);
         if(LINEAR){
             L2[i_s][i]=L2_loc[i*n_s+i];
             P [i_s][i]= P_loc[i*n_s+i];
