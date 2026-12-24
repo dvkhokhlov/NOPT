@@ -11,6 +11,7 @@
 # include "common_vars.h"
 # include "version.h"
 # include "defaults.h"
+# include "etc.h"
 
 # define max(a,b)  (((a)<(b))?(b):(a))
 # define min(a,b)  (((a)>(b))?(b):(a))
@@ -249,8 +250,11 @@ int aldet_data::get_dim_meta(int ext_n_act, int ext_na, int ext_nb, int ext_n_se
     if(na!=0    ) NaM = (int) std::lround(tgammal(n_act+1) / tgammal(na  ) / tgammal(n_act-na+2));
     if(nb!=n_act) NbM = (int) std::lround(tgammal(n_act+1) / tgammal(nb+2) / tgammal(n_act-nb  ));    
     
-    coef_spin_proj = new double[KC*Nd];
-    coef_spin_projM= new double[1LL*KC*NaM*NbM];
+    // the projection buffers are allocated on first use for the current dimensions
+    if(coef_spin_proj  != NULL) delete[] coef_spin_proj ;
+    if(coef_spin_projM != NULL) delete[] coef_spin_projM;
+    coef_spin_proj  = NULL;
+    coef_spin_projM = NULL;
     
     if(print_number>Nd)
         print_number=Nd;
@@ -267,6 +271,7 @@ int aldet_data::get_dim_meta(int ext_n_act, int ext_na, int ext_nb, int ext_n_se
     E_act    = new double *[n_sets];for(int i=0;i<n_sets;i++)E_act   [i]=NULL;
     
     sym_ab = 0;
+    remove_spin.clear();
     if(mult!=0){
         sym_ab=1;
         for(int i=mult;i>1;i-=2)sym_ab=-sym_ab;
@@ -3794,6 +3799,8 @@ int aldet_data::S2_mult(double * out, const double * in, int k, int ld){
     if(na==0    )return 0;
     if(nb==n_act)return 0;
     
+    if(coef_spin_projM==NULL) coef_spin_projM = new_double_w_check(1LL*KC*NaM*NbM,"spin projection (S- space)");
+    
     SM_mult(coef_spin_projM, in, k, ld);
     SP_mult(out, coef_spin_projM, k, k);
     
@@ -3823,6 +3830,7 @@ int aldet_data::spin_project(double * c, int ncol, int ld){
     
     
     const ci_int Nd = Na * Nb;
+    if(coef_spin_proj==NULL) coef_spin_proj = new_double_w_check(1LL*KC*Nd,"spin projection");
     for(int c0 = 0; c0 < ncol; c0 += KC){
         const int k = min(KC, ncol - c0);
         for(double sp : remove_spin){
