@@ -534,6 +534,14 @@ int cas_par::set_spin_blocks(const std::vector<int> & mult, int n_a, int n_b, in
     return 0;
 }
 
+int cas_par::write_blocks(){
+    
+    for(auto &b: spin_blocks)
+        fprintf(out_stream,"  of multiplicity %-3d             %d\n",b.mult,b.n_s);
+    
+    return 0;
+}
+
 int cas_par::write_info(int n_a, int n_b, int n_o, int n_c, int mult){
     
     int s;
@@ -541,8 +549,7 @@ int cas_par::write_info(int n_a, int n_b, int n_o, int n_c, int mult){
     fprintf(out_stream,"______________________Starting_CASSCF_calculations_____________________\n\n");
     
     fprintf(out_stream,"Number of states                  %d\n",n_s );
-    for(auto &b: spin_blocks)
-    fprintf(out_stream,"  of multiplicity %-3d             %d\n",b.mult,b.n_s);
+    write_blocks();
     if(spin_blocks.size()==0){
     fprintf(out_stream,"State multiplicity                %d " ,mult);
     if(mult==1) fprintf(out_stream,"(singlet)\n");
@@ -1590,6 +1597,8 @@ int xmc_par::write_info(int n_a, int n_b, int n_o, int mult){
     fprintf(out_stream,"_____________________Starting_XMCQDPT2_calculations____________________\n\n");
     
     fprintf(out_stream,"Number of states                  %d\n",cas->n_s );
+    cas->write_blocks();
+    if(cas->spin_blocks.size()==0){
     fprintf(out_stream,"State multiplicity                %d " ,mult);
     if(mult==1) fprintf(out_stream,"(singlet)\n");
     if(mult==2) fprintf(out_stream,"(doublet)\n");
@@ -1597,6 +1606,7 @@ int xmc_par::write_info(int n_a, int n_b, int n_o, int mult){
     if(mult==4) fprintf(out_stream,"(quadruplet)\n");
     if(mult >4) fprintf(out_stream,"(high-spin)\n");
     if(mult==0) fprintf(out_stream,"(all)\n");
+    }
     fprintf(out_stream,"\n");
     fprintf(out_stream,"Active space:\n");
     fprintf(out_stream,"Number of alpha electrons         %d\n",n_a);
@@ -1920,6 +1930,8 @@ int cdas_par::write_info(int n_a, int n_b, int n_o, int mult){
     fprintf(out_stream,"_____________________Starting_CDAS_PT2_calculations____________________\n\n");
     
     fprintf(out_stream,"Number of states                  %d\n",cas->n_s );
+    cas->write_blocks();
+    if(cas->spin_blocks.size()==0){
     fprintf(out_stream,"State multiplicity                %d " ,mult);
     if(mult==1) fprintf(out_stream,"(singlet)\n");
     if(mult==2) fprintf(out_stream,"(doublet)\n");
@@ -1927,6 +1939,7 @@ int cdas_par::write_info(int n_a, int n_b, int n_o, int mult){
     if(mult==4) fprintf(out_stream,"(quadruplet)\n");
     if(mult >4) fprintf(out_stream,"(high-spin)\n");
     if(mult==0) fprintf(out_stream,"(all)\n");
+    }
     fprintf(out_stream,"\n");
     fprintf(out_stream,"Active space:\n");
     fprintf(out_stream,"Number of alpha electrons         %d\n",n_a);
@@ -2095,7 +2108,9 @@ int dsrg_par::write_info(int n_a, int n_b, int n_o, int mult){
     fprintf(out_stream,"_____________________Starting_DSRG_PT2_calculation_____________________\n\n");
 
     fprintf(out_stream,"Number of states                  %d\n",cas->n_s);
+    cas->write_blocks();
     if(!sa) fprintf(out_stream,"Selected root (state-specific)    %d\n",root);
+    if(cas->spin_blocks.size()==0)
     fprintf(out_stream,"State multiplicity                %d\n",mult);
     fprintf(out_stream,"\n");
     fprintf(out_stream,"Active space:\n");

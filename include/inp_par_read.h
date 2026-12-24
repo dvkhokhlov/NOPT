@@ -215,6 +215,7 @@ class cas_par
         int w_state_by_rep_read(char * inp);
         int set_spin_blocks(const std::vector<int> & mult, int n_a, int n_b, int n_o);
         int write_info(int n_a, int n_b, int n_o, int n_c, int mult);
+        int write_blocks();        // the "of multiplicity" lines; nothing for one mult
         ~cas_par();
     
 };
