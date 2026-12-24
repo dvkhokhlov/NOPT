@@ -3874,6 +3874,30 @@ int aldet_data::spin_project(double * c, int ncol, int ld){
 }
 
 
+double spin_n_csf(int n, int N, int two_s){
+    if(two_s < 0 || (N - two_s) % 2) return 0;
+    auto binom = [](int a, int b){ return (b < 0 || b > a) ? 0.0 : std::round(std::tgamma(a + 1.0) / std::tgamma(b + 1.0) / std::tgamma(a - b + 1.0)); };
+    return std::round((two_s + 1.0) / (n + 1.0) * binom(n + 1, (N - two_s) / 2) * binom(n + 1, (N + two_s) / 2 + 1));
+}
+
+int aldet_data::check_mult(int n_s){
+    
+    if(mult==0) return 0;
+    
+    const double n_csf = (mult-1 < abs(na-nb)) ? 0 : spin_n_csf(n_act, na+nb, mult-1);
+    if(n_csf==0){
+        fprintf(out_stream,"ERROR: mult=%d does not exist for n_alp=%d, n_bet=%d in %d orbitals\n",mult,na,nb,n_act);
+        exit(EXIT_FAILURE);
+    }
+    if(n_s>n_csf){
+        fprintf(out_stream,"ERROR: n_s=%d for mult=%d; the active space holds %.0f such states\n",n_s,mult,n_csf);
+        exit(EXIT_FAILURE);
+    }
+    
+    return 0;
+}
+
+
 int aldet_data::calc_spin_matr(double * O, double * C,int n_s, int ld){
     
     

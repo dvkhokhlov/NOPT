@@ -22,6 +22,8 @@ aldet_davidson_wf::aldet_davidson_wf(aldet_data * ext_C, int ext_max_n_vec){
     // 1. copy external variables
     C         = ext_C        ;
     max_n_vec = ext_max_n_vec;
+    
+    C->check_mult(C->n_states[0]);
         
     // 2. initialize internal aldet data
     // 2.a. initialize
