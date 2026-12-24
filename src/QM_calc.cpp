@@ -41,6 +41,10 @@ int single_point_calc( inp_par * P, molecule * Qm){
                                "(the SO/GRPP path is determinant-only)\n");
             exit(EXIT_FAILURE);
         }
+        if((P->cdas.y || P->dsrg.y) && P->cas.spin_blocks.size()){
+            fprintf(out_stream,"ERROR: averaging over several mult with CISOLVER=dmrg supports CASSCF only so far\n");
+            exit(EXIT_FAILURE);
+        }
     }
 
     // AVAS rewrites the reference orbitals so that the active window holds the target atomic
