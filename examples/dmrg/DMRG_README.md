@@ -156,9 +156,12 @@ Default shown in parentheses.
 
 - **CAS-SCF must be state-averaged (`method=1`, the default).** Separate minimization needs a
   2-RDM per state; the DMRG backend only forms their average. It is also not well defined here:
-  block2 solves the state-averaged roots in one shared renormalized basis, so the individual
+  block2 solves the roots of one spin in one shared renormalized basis, so the individual
   roots are not variational and minimizing orbitals against them separately is not a stationary
   point of anything. `method != 1` with `cisolver=dmrg` is rejected.
+- **States of different spin (`mult=1 3`, `n_s=3 2`): each spin has its own basis of size `m`** and
+  its own sweep logs, such as `dmrg/NAME_dmrg_scf_mult3_0.log`. Weights must be equal inside a spin;
+  between spins they are free, 0 included. See `examples/spin_proj/SPIN_PROJ_README.md`.
 
 ### Known problems
 
