@@ -175,6 +175,10 @@ Default shown in parentheses.
 
 ### Known problems
 
+- **A solve can miss a state** and give the next one instead. It starts from a random MPS, and a state lost in
+  the first sweeps is often, but not always, found again later. This was seen mostly in small active spaces
+  with canonical orbitals and a small `m`; there embedding can make it more frequent. `localize=pm` or a larger
+  `m` helps. If in doubt, repeat the run: every run has another random start.
 - **Small `extract_m` corrupts the determinant dump.** Setting `extract_m` > 0 compresses the
   converged MPS before enumerating determinants; if `extract_m` ≪ `m` the compression is lossy
   and, in certain systems, can trigger a segfault on the block2 side. The default (`0`) does not

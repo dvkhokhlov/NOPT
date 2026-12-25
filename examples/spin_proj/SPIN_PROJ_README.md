@@ -75,8 +75,9 @@ each spin are in the average; here the input does. Both CI solvers accept the li
 The reference is the average over all spins, with the weights of the CAS-SCF; only DSRG-PT2 with `sa=0` takes one state.
 
 - **CDAS and DSRG-PT2** build one effective Hamiltonian from the reference and solve it for each spin (DSRG-PT2 with
-  `relax=once`). The states keep the block order. `root` in `$DSRG` counts through all blocks: above, `root=3` is the
-  lowest triplet.
+  `relax=once`). The states keep the block order, except in relativistic CDAS (`SO=1`), where spin-orbit coupling
+  mixes the spins and the states are sorted by energy. `root` in `$DSRG` counts through all blocks: above, `root=3`
+  is the lowest triplet.
 - **XMCQDPT2** (only with `cisolver=aldet`) diagonalizes over all states at once and sorts them by energy, whatever
   their spin; S^2 is printed for each final state. The table "Dipole CAS" has the order of `E(CAS)`, the tables "XMC(0)"
   and "XMC(0+1)" that of `E(MP2)`, and the eV columns are relative to the lowest state of all. The matrices and
@@ -91,11 +92,12 @@ Initial states in the order of E(CAS):  3 0 1 2 4
 
 `run_optimization` follows state 0, the lowest state of the first `mult`, even if a state of another spin is lower. Put
 the spin of interest first in the list. After XMCQDPT2 it follows the lowest state of all spins, after DSRG-PT2 with
-`sa=0` the `root` of `$DSRG`.
+`sa=0` the `root` of `$DSRG`, with `sa=1 relax=none` the average energy of the ensemble.
 
 `run_hessian` gives one Hessian per state in the order of the printed energies; after DSRG-PT2 with `sa=0` only that of
-`root`. With XMCQDPT2 the order can change from one displaced geometry to the next. If a singlet and a triplet cross
-there, the numerical derivative mixes the two states without a message, as it does with `mult=0`.
+`root`, with `sa=1 relax=none` only that of the average energy. With XMCQDPT2 the order can change from one displaced
+geometry to the next. If a singlet and a triplet cross there, the numerical derivative mixes the two states without a
+message, as it does with `mult=0`.
 
 ### What is refused
 

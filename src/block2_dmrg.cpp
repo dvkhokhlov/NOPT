@@ -281,10 +281,11 @@ using namespace nopt_block2;
 
 // struct dmrgci_engine (all block2 state) + host_threads_guard live in block2_dmrg_engine.h.
 
-// Exact energy of the stored MPS for one root: that root's 2-RDM (and its 1-RDM partial trace)
-// contracted with the integrals the solver used. block2's sweep energy is the Davidson eigenvalue of
-// the untruncated center, not the energy of the stored bond-M MPS. `d2` must still be in the
-// solver's lattice-ordered, localized basis, i.e. before ensure_2rdm un-permutes and delocalizes it.
+// Energy of the stored MPS for one root: that root's 2-RDM (and its 1-RDM partial trace) contracted
+// with the integrals the solver used; exact unless the density sweep truncates (S > 0, not embedded).
+// block2's sweep energy is the Davidson eigenvalue of the untruncated center, not the energy of the
+// stored bond-M MPS. `d2` must still be in the solver's lattice-ordered, localized basis, i.e. before
+// ensure_2rdm un-permutes and delocalizes it.
 static double rdm_energy(const dmrgci_engine &e, const double *d2) {
     const int n = e.n_act;
     const double inv = 1.0 / (e.n_elec - 1);

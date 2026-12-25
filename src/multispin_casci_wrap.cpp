@@ -292,7 +292,8 @@ double multispin_casci_wrap::last_solve_trunc_de() const {
 double multispin_casci_wrap::energy_resolution() const {
     double r = 0.0;
     for (const block& b : blocks_)
-        r = std::max(r, b.ci->energy_resolution());
+        if (b.w > 0.0)
+            r = std::max(r, b.ci->energy_resolution());
     return r;
 }
 bool multispin_casci_wrap::last_solve_cold() const {
