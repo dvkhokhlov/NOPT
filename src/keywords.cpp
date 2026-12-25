@@ -883,6 +883,34 @@ int kw_to_i_list(std::vector<int>* c, char * inp, vector<const char *> keywords)
     return 1;
 }
 
+int kw_to_d_list(std::vector<double>* c, char * inp, vector<const char *> keywords){
+    
+    char* f;
+    char* s;
+    char* s_end;
+    c->resize(0);
+    f = key_word_find(inp,keywords);
+    if(f!=NULL){
+        if(strchr(f,';')==NULL)failed_find_symbol(inp,keywords,';');
+        if(strstr(f,"=")==NULL)failed_find_symbol(inp,keywords,'=');
+        s=strstr(f,"=")+1;
+        while(true){
+            while(s[0]==' '||s[0]==','||s[0]=='\t')s++;
+            double v=strtod(s,&s_end);
+            if(s_end==s)break;
+            c->push_back(v);
+            s=s_end;
+        }
+        if(c->size()==0||s[0]!=';'){
+            fprintf(out_stream,"ERROR: expected a list of numbers that ends with ';', found \"%.20s\" in line:\n",s);
+            fprintf(out_stream,"       %s\n",inp);
+            exit(EXIT_FAILURE);
+        }
+    }
+    
+    return 1;
+}
+
 int kw_to_d_v(std::vector<double>* c, char * inp, vector<const char *> keywords, int n){
     
     c->resize(n);

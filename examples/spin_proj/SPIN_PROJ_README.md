@@ -61,10 +61,11 @@ each spin are in the average; here the input does. Both CI solvers accept the li
 - **State numbers.** The states are stored block after block in the order of the list, and by energy inside a block.
   Above, states 0-2 are the singlets and 3-4 the triplets. The eV column of the energy summary is relative to state 0,
   the lowest state of the first `mult`; it is negative for a state of another spin that lies below it.
-- **Weights.** `w_state` has one weight per state in the same order and ends with a `;`. The weights are normalized over
-  all states, and there is no factor 2S+1: a triplet state with weight 1 counts as much as a singlet state with weight 1.
-  A weight can be 0; the state is then computed but not in the average. Weights left out at the end are 0.
-  `w_state=all_1` sets all weights equal. Without `w_state` the determinant CI puts all weight on state 0.
+- **Weights.** `w_state` has one weight per state in the same order, separated in the same way, and must end with a
+  `;`. The weights are normalized over all states, and there is no factor 2S+1: a triplet state with weight 1 counts
+  as much as a singlet state with weight 1. A weight can be 0; the state is then computed but not in the average.
+  Weights left out at the end are 0. `w_state=all_1` sets all weights equal. Without `w_state` the determinant CI puts
+  all weight on state 0.
 - **Missed states.** The determinant CI runs one Davidson per spin, each for a few roots only, and as in a run with one
   `mult` it can miss a state and give the next one. If in doubt, raise `n_bf` in `$dav` (default 300) or ask for one more
   state of that spin with weight 0.

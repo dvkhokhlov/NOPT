@@ -479,9 +479,7 @@ int cas_par::read_line(char * inp){
         if(kw_to_kw(inp,w_state_kw,w_state_eq_kw)   ){w_state_type=1;goto ws_done;}
         if(kw_to_kw(inp,w_state_kw,w_state_irrep_kw)){w_state_type=2;goto ws_done;}
         w_state_type=0;
-        int n=kw_count(inp, w_state_kw,';');
-        w_state.resize(n);
-        kw_to_d_v(&w_state, inp, w_state_kw, n);
+        kw_to_d_list(&w_state, inp, w_state_kw);
         cut_zero(&w_state);
     }
     ws_done:
