@@ -10,6 +10,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <iomanip>
+#include <iostream>
 #include <memory>
 #include <string>
 #include <system_error>
@@ -119,6 +121,34 @@ static void remove_npdm_fragments(const MovingEnvironment<SU2, double, double> &
     }
 }
 
+// Scale a raw N-body density to its exact trace, n_elec (n_elec-1) .. (n_elec-N+1) after the
+// callers' sqrt(2)^N. The trace runs over the elements raw[x0..x_{N-1},x_{N-1}..x0].
+static void rescale_npdm(double *raw, int n, int N, int n_elec) {
+    size_t len = 1; // n^N
+    double exact = 1.0;
+    for (int k = 0; k < N; k++) {
+        len *= (size_t)n;
+        exact *= n_elec - k;
+    }
+    double tr = 0.0;
+    for (size_t x = 0; x < len; x++) {
+        size_t rev = 0; // x with its N orbital indices in reverse order
+        size_t y = x;
+        for (int k = 0; k < N; k++) {
+            rev = rev * n + y % n;
+            y /= n;
+        }
+        tr += raw[x * len + rev];
+    }
+    tr *= std::pow(2.0, 0.5 * N);
+    std::cout << "Rescale RDM: " << N << "-body trace " << std::setprecision(10) << tr << " -> "
+              << exact << std::endl;
+    const double f = exact / tr;
+#pragma omp parallel for schedule(static)
+    for (size_t i = 0; i < len * len; i++)
+        raw[i] *= f;
+}
+
 // One root pair's spin-summed N-body density in block2's lattice order, from one general-NPDM
 // Expect sweep on transient single-root extracts. The result is unscaled (block2's convention);
 // callers apply sqrt(2)^N and their own gathers. tag names the environment and the scratch.
@@ -218,6 +248,10 @@ std::shared_ptr<GTensor<double>> nopt_block2::npdm_lattice(dmrgci_engine &e, int
         assert_stack_clean(tag); // the Expect sweep must leave the LIFO stacks as it found them
     }
 
+    // A transition density has trace 0, and with fewer than N electrons the density is zero.
+    if (e.cfg.high_s_rdm_rescale == DMRG_WARM_ON && e.twos > 0 && bra_state == ket_state &&
+        e.n_elec >= N)
+        rescale_npdm(acc->data->data(), n, N, e.n_elec);
     return acc;
 }
 
