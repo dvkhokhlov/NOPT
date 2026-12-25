@@ -294,8 +294,7 @@ void block2_casci_wrap::load_checkpoint(const char *name) {
     const std::string prev = (e.mps_info == nullptr) ? std::string() : e.mps_info->tag;
     const std::string work = "w" + std::to_string(e.engine_id) + "_work_" +
                              std::to_string(e.solve_count++);
-    auto info = std::make_shared<MultiMPSInfo<SU2>>(e.mpo->n_sites, e.hamil->vacuum,
-                                                    std::vector<SU2>{e.target}, e.mpo->basis);
+    auto info = new_multi_mps_info(e);
     info->tag = it->second; // the retained-MPS reload recipe, on the checkpoint's tag
     info->load_mutable();
     auto mps = std::make_shared<MultiMPS<SU2, double>>(info);

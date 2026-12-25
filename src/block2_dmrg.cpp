@@ -508,14 +508,21 @@ static void ensure_dm_full(dmrgci_engine &e) {
     assert_stack_clean("full 1-RDM read");
 }
 
+std::shared_ptr<MultiMPSInfo<SU2>> nopt_block2::new_multi_mps_info(const dmrgci_engine &e) {
+    auto info = std::make_shared<MultiMPSInfo<SU2>>(e.mpo->n_sites, e.hamil->vacuum,
+                                                    std::vector<SU2>{e.target}, e.mpo->basis,
+                                                    /*init_fci=*/false);
+    info->set_bond_dimension_fci(e.left_edge, e.hamil->vacuum);
+    return info;
+}
+
 // Reload the retained MultiMPS fresh from disk for a warm restart. Post-solve the in-memory MultiMPS
 // is a partially-deallocated shell whose StateInfos dangle into freed stack memory; the on-disk copy
 // is authoritative. load_data/load_mutable reallocate every StateInfo/SparseMatrixInfo on the heap,
 // rebuilt against the current MPO basis.
 void nopt_block2::reload_retained_mps(dmrgci_engine &e) {
     const std::string tag = e.mps_info->tag;
-    auto info = std::make_shared<MultiMPSInfo<SU2>>(e.mpo->n_sites, e.hamil->vacuum,
-                                                    std::vector<SU2>{e.target}, e.mpo->basis);
+    auto info = new_multi_mps_info(e);
     info->tag = tag;
     info->load_mutable();
     auto mps = std::make_shared<MultiMPS<SU2, double>>(info);
@@ -968,8 +975,7 @@ int block2_casci_wrap::solve(int, int, bool use_prev_guess) {
         if (e.mps_info != nullptr)
             remove_tag_files(e.mps_info->tag);
         Random::rand_seed(e.cold_seed);
-        e.mps_info = std::make_shared<MultiMPSInfo<SU2>>(e.mpo->n_sites, e.hamil->vacuum,
-                                                         std::vector<SU2>{e.target}, e.mpo->basis);
+        e.mps_info = new_multi_mps_info(e);
         // unique per engine and macro-iteration
         e.mps_info->tag = "w" + std::to_string(e.engine_id) + "_work_" +
                           std::to_string(e.solve_count++);
@@ -1067,8 +1073,8 @@ int block2_casci_wrap::solve(int, int, bool use_prev_guess) {
                      (std::isnan(e.last_sweep_dE) || e.last_sweep_dE > e.cfg.sweep_tol);
 
     // Close with one-site sweeps at zero noise, tolerance zero. The center move is an exact gauge
-    // transformation only for a single root (density-matrix rank <= M); SA roots share a renormalized
-    // basis, so for n_s > 1 the tail truncates. Zero noise is a correctness condition, not tuning:
+    // transformation only for one root of a singlet or embedded state (rank <= M); SA roots share a
+    // renormalized basis, so for n_s > 1 the tail truncates. Zero noise is a correctness condition:
     // block2's perturbative noise raises the density-matrix rank. Tolerance zero because block2
     // compares against the previous history entry, a two-site value measuring a different quantity.
     if (DMRG_ONEDOT_TAIL > 0) {
@@ -1182,7 +1188,8 @@ nopt_block2::compress_single_mps(dmrgci_engine &e, const std::shared_ptr<MPS<SU2
     impo = std::make_shared<SimplifiedMPO<SU2, double>>(impo, std::make_shared<Rule<SU2, double>>());
 
     auto binfo = std::make_shared<MPSInfo<SU2>>(e.mpo->n_sites, e.hamil->vacuum, e.target,
-                                                e.mpo->basis);
+                                                e.mpo->basis, /*init_fci=*/false);
+    binfo->set_bond_dimension_fci(e.left_edge, e.hamil->vacuum);
     binfo->set_bond_dimension((ubond_t)target_m);
     binfo->tag = ctag;
     auto bra = std::make_shared<MPS<SU2, double>>(e.mpo->n_sites, ket->center, ket->dot);

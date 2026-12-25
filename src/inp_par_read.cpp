@@ -949,6 +949,7 @@ dmrg_par::dmrg_par(){
     extract_cutoff   = DMRG_EXTRACT_CUTOFF_DEFAULT;
     h2caa_m          = DMRG_H2CAA_M_DEFAULT;
     low_m_opt        = DMRG_LOW_M_OPT_DEFAULT;
+    singlet_embedding  = DMRG_SINGLET_EMBEDDING_DEFAULT;
     high_s_rdm_rescale = DMRG_HIGH_S_RDM_RESCALE_DEFAULT;
 
 }
@@ -1099,6 +1100,12 @@ int dmrg_par::read_line(char * inp){
         else                                                        low_m_opt = DMRG_LOW_M_UNKNOWN;
     }
 
+    if(key_word_comp(inp, dmrg_singlet_embedding_kw)){
+        if     (kw_to_kw(inp, dmrg_singlet_embedding_kw, dmrg_warm_off_kw)) singlet_embedding = DMRG_WARM_OFF;
+        else if(kw_to_kw(inp, dmrg_singlet_embedding_kw, dmrg_warm_on_kw))  singlet_embedding = DMRG_WARM_ON;
+        else                                                                singlet_embedding = DMRG_WARM_UNKNOWN;
+    }
+
     if(key_word_comp(inp, dmrg_high_s_rdm_rescale_kw)){
         if     (kw_to_kw(inp, dmrg_high_s_rdm_rescale_kw, dmrg_warm_off_kw)) high_s_rdm_rescale = DMRG_WARM_OFF;
         else if(kw_to_kw(inp, dmrg_high_s_rdm_rescale_kw, dmrg_warm_on_kw))  high_s_rdm_rescale = DMRG_WARM_ON;
@@ -1195,6 +1202,10 @@ int dmrg_par::validate(){
         fprintf(out_stream,"ERROR: $DMRG unknown low_m_opt value; accepted: off, on\n");
         ok=0;
     }
+    if(singlet_embedding==DMRG_WARM_UNKNOWN){
+        fprintf(out_stream,"ERROR: $DMRG unknown singlet_embedding value; accepted: off, on\n");
+        ok=0;
+    }
     if(high_s_rdm_rescale==DMRG_WARM_UNKNOWN){
         fprintf(out_stream,"ERROR: $DMRG unknown high_s_rdm_rescale value; accepted: off, on\n");
         ok=0;
@@ -1258,6 +1269,7 @@ int dmrg_par::write_info(){
         fprintf(out_stream,"Low-m MPO optimization:           on\n");
     if(low_m_opt==DMRG_LOW_M_OFF)
         fprintf(out_stream,"Low-m MPO optimization:           off\n");
+    fprintf(out_stream,"Singlet embedding (S > 0):        %s\n",singlet_embedding==DMRG_WARM_ON?"on":"off");
     fprintf(out_stream,"Rescale RDMs (S > 0):             %s\n",high_s_rdm_rescale==DMRG_WARM_ON?"on":"off");
     if(warm_start==DMRG_WARM_ON){
         fprintf(out_stream,"MPS warm-start:                   on (after %d cold iter)\n",warm_start_after);

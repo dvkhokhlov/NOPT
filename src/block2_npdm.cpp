@@ -392,8 +392,8 @@ build_caa_mpo(const std::vector<typename SU2::pg_t> &gorbsym, const double *Tp,
 // perturbative-compression fit; the Tbra operator becomes the expectation MPO on that
 // intermediate (Forte's argument swap, mathematically symmetric). Compression-approximate: the
 // intermediate is truncated to bond dim h2caa_m (auto 2m); the compressed side is Tket (amplitude),
-// the same physical side Forte compresses under the cert leg convention. The NOPT MPS is not
-// singlet-embedded, so the recoupling channels are the quanta of the operator+target SU2 sum
+// the same physical side Forte compresses under the cert leg convention. Assumes a state without
+// singlet embedding: the recoupling channels are the quanta of the operator+target SU2 sum
 // (one for a singlet reference, S+-1/2 otherwise). Active legs arrive in the frozen lattice
 // basis; only the Fiedler reorder is applied here (the caller owns the U_loc rotation).
 void block2_casci_wrap::h2caa_overlap(const double *Tbra, const double *Tket, int np,

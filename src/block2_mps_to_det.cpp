@@ -237,12 +237,12 @@ static void pin_right_end(const std::shared_ptr<MPS<SU2, double>> &mps,
     mps->save_data();
 }
 
-// Put the single MPS into a one-site canonical center at site 0 (the form to_singlet_embedding_wfn
-// needs), then singlet-embed it. The compressed read-out MPS lands in one of block2's post-sweep
+// Put the single MPS into a one-site canonical center at site 0, where to_singlet_embedding_wfn and
+// resolve_singlet_embedding need it. The compressed read-out MPS lands in one of block2's post-sweep
 // canonical forms; the branches below relabel that boundary center as a one-site fused center exactly
 // as block2main's trans_mps_to_singlet_embedding does, then sweep any interior center to 0.
-static void singlet_embed_su2_mps(const std::shared_ptr<MPS<SU2, double>> &mps,
-                                  const std::shared_ptr<CG<SU2>> &cg) {
+static void pin_left_end(const std::shared_ptr<MPS<SU2, double>> &mps,
+                         const std::shared_ptr<CG<SU2>> &cg) {
     mps->load_mutable();
     mps->info->load_mutable();
     const int n = mps->n_sites;
@@ -255,17 +255,16 @@ static void singlet_embed_su2_mps(const std::shared_ptr<MPS<SU2, double>> &mps,
     } else if (mps->center == n - 2 && n > 1 && cf[n - 2] == 'L')
         mps->center = n - 1;
     while (mps->center > 0) mps->move_left(cg, nullptr); // sweep the center down to site 0
-    mps->to_singlet_embedding_wfn(cg);
 }
 
 // Enumerate the retained MPS's leading Slater determinants (SZ DeterminantTRIE) in the requested
 // canonical orbital order/sign gauge, routed through the SZ M_S = twosz/2 sector: block2 cannot
-// enumerate from a spin-adapted MPS of a non-singlet state. twosz == 0 takes the plain SU2->SZ
-// transform. twosz != 0 needs singlet-embed -> M_S = 0 -> resolve_singlet_embedding(twosz), whose
-// resolved sector carries norm^2 = 1/(2S+1), so coefficients are rescaled by sqrt(2S+1).
+// enumerate from a spin-adapted MPS of a non-singlet state. twosz == 0 without embedding takes the
+// plain SU2->SZ transform; else singlet-embedded MPS -> M_S = 0 -> resolve_singlet_embedding(twosz),
+// whose resolved sector carries norm^2 = 1/(2S+1), so coefficients are rescaled by sqrt(2S+1).
 static su2_readout_expansion canonical_readout_from_su2_mps(
     const std::shared_ptr<MPS<SU2, double>> &su2_mps,
-    int n_sites, int n_elec, int twos, int twosz, double cutoff,
+    int n_sites, int n_elec, int twos, int twosz, bool embedded, double cutoff,
     const std::vector<int> &canon_of_lattice,
     const std::vector<double> &lattice_sign,
     const std::shared_ptr<CG<SU2>> &cg, const std::string &sztag) {
@@ -273,13 +272,15 @@ static su2_readout_expansion canonical_readout_from_su2_mps(
 
     std::shared_ptr<UnfusedMPS<SZ, double>> sz_umps;
     double scale = 1.0;
-    if (twosz == 0) {
+    if (twosz == 0 && !embedded) {
         pin_right_end(su2_mps, cg);  // non-singlet targets only transform from the left-canonical form
         auto su2_umps = std::make_shared<UnfusedMPS<SU2, double>>(su2_mps);
         SZ targetz(n_elec, 0, 0);  // M_S = 0: the native (aldet) projection sector
         sz_umps = TransUnfusedMPS<SU2, SZ, double>::forward(su2_umps, sztag, cg, targetz);
     } else {
-        singlet_embed_su2_mps(su2_mps, cg);  // target twos -> 0, n -> n_elec + twos (the M_S = 0 embedding)
+        pin_left_end(su2_mps, cg);
+        if (!embedded)
+            su2_mps->to_singlet_embedding_wfn(cg);  // target twos -> 0, n -> n_elec + twos
         auto su2_umps = std::make_shared<UnfusedMPS<SU2, double>>(su2_mps);
         SZ targetz(su2_mps->info->target.n(), 0, 0);
         sz_umps = TransUnfusedMPS<SU2, SZ, double>::forward(su2_umps, sztag, cg, targetz);
@@ -447,7 +448,7 @@ void block2_casci_wrap::print_states(int, int, int print) {
 
         const std::string sztag = e.mps_info->tag + "-sz" + std::to_string(st);
         su2_readout_expansion canonical =
-            canonical_readout_from_su2_mps(rmps, n, e.n_elec, e.twos, e.twosz, cutoff,
+            canonical_readout_from_su2_mps(rmps, n, e.n_elec, e.twos, e.twosz, e.embedded, cutoff,
                                            rbc.canon_of_lattice, rbc.lattice_sign, cg, sztag);
 
         det_weights[st] = canonical.weight;

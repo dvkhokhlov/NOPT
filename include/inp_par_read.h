@@ -119,6 +119,7 @@ class dmrg_par // settings for the DMRG (block2) CI backend; see $DMRG group
         int    h2caa_m;          // compressed-intermediate bond dim for the DSRG h2caa overlap (0 = auto: 2m)
         int    low_m_opt;        // MPO simplification rule (dmrg_lowm_kind): on = store AD/full B explicitly
                                  //   (faster solve, ~+40% operator stack) | off = transpose-lean | auto by K^2*m^2
+        int    singlet_embedding;  // solve S > 0 states in singlet-embedded form (dmrg_warm_kind): off | on
         int    high_s_rdm_rescale; // scale the RDMs of S > 0 states to their exact traces (dmrg_warm_kind): off | on
 
         dmrg_par();
